@@ -143,35 +143,32 @@
                     <img id="floorPlanImg" alt="Floor Plan" class="hidden absolute inset-0 w-full h-full object-fill pointer-events-auto" onclick="handleMapClick(event)">
                     <div id="markersLayer" class="absolute inset-0 pointer-events-none"></div>
 
-                <!-- 地圖左下角：商場指南式快速切換搖桿（可拖曳、可縮放、自動隨螢幕比例縮放） -->
-                <div id="kioskJoystick" onclick="event.stopPropagation()"
-                    class="kiosk-joystick-pad absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-2 shadow-xl flex flex-col items-center gap-1 w-[196px] sm:w-[216px] pointer-events-auto transition-[width,padding] duration-200">
+                    <!-- 地圖左下角：商場指南式快速切換搖桿（可拖曳、可縮放、自動隨螢幕比例縮放） -->
+                    <div id="kioskJoystick" onclick="event.stopPropagation()"
+                        class="kiosk-joystick-pad absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-2 shadow-xl flex flex-col items-center gap-1 w-[196px] sm:w-[216px] pointer-events-auto">
 
-                    <!-- 頂部拖曳列與縮放 / 收合控制 -->
-                    <div id="joystickDragHandle" title="按住拖曳移動搖桿位置（雙擊重設位置與大小）"
-                        ondblclick="resetJoystickTransform()"
-                        class="w-full flex items-center justify-between gap-1 px-1 pb-1 border-b border-slate-100 cursor-grab active:cursor-grabbing">
-                        <span id="joystickStatusLabel" class="text-[11px] font-black text-slate-800 truncate flex-1">
-                            <i class="fa-solid fa-grip-dots-vertical text-slate-400 mr-1 text-[10px]"></i>尚未選擇單位
-                        </span>
-                        <div class="flex items-center gap-0.5 shrink-0" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">
-                            <button type="button" id="btnJoyScaleDown" onclick="adjustJoystickScale(-0.15)" title="縮小搖桿"
-                                class="w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold cursor-pointer">
-                                <i class="fa-solid fa-minus"></i>
-                            </button>
-                            <button type="button" id="btnJoyScaleUp" onclick="adjustJoystickScale(0.15)" title="放大搖桿"
-                                class="w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold cursor-pointer">
-                                <i class="fa-solid fa-plus"></i>
-                            </button>
-                            <button type="button" id="btnToggleJoystickCollapse" onclick="toggleJoystickCollapse()" title="收合 / 展開搖桿"
-                                class="w-5 h-5 rounded-md bg-slate-100 hover:bg-blue-100 text-slate-600 hover:text-blue-700 flex items-center justify-center text-[9px] font-bold cursor-pointer transition">
-                                <i id="joystickCollapseIcon" class="fa-solid fa-compress"></i>
-                            </button>
+                        <!-- 頂部拖曳列與縮放控制：最上方僅顯示 Ward Name -->
+                        <div id="joystickDragHandle" title="按住拖曳移動搖桿位置"
+                            class="w-full flex items-center justify-between gap-1 px-1 pb-1 border-b border-slate-100 cursor-grab active:cursor-grabbing">
+                            <span id="joystickStatusLabel" class="text-[11px] font-black text-slate-800 truncate flex-1">
+                                <i class="fa-solid fa-grip-dots-vertical text-slate-400 mr-1 text-[10px]"></i>尚未選擇單位
+                            </span>
+                            <div class="flex items-center gap-0.5 shrink-0" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">
+                                <button type="button" onclick="adjustJoystickScale(-0.15)" title="縮小搖桿"
+                                    class="w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold cursor-pointer">
+                                    <i class="fa-solid fa-minus"></i>
+                                </button>
+                                <button type="button" onclick="adjustJoystickScale(0.15)" title="放大搖桿"
+                                    class="w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold cursor-pointer">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
+                                <button type="button" onclick="resetJoystickTransform()" title="重設位置與大小"
+                                    class="w-5 h-5 rounded-md bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-700 flex items-center justify-center text-[9px] font-bold cursor-pointer">
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                </button>
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- 可收合的搖桿主體控制區 -->
-                    <div id="joystickControlsBody" class="w-full flex flex-col items-center gap-1">
                         <!-- 上：往上層 (Floor ▲) -->
                         <button type="button" onclick="cycleJoystickFloor(1)" title="往上層 Floor（到最高樓層自動換 Block）"
                             class="kiosk-nav-btn w-full h-6 rounded-xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:from-sky-400 hover:via-blue-500 hover:to-indigo-500 text-white border border-blue-400/50 flex items-center justify-center gap-1 text-[10px] font-extrabold cursor-pointer shadow-xs">
@@ -179,9 +176,9 @@
                             <span id="joystickFloorUpText">Floor ▲</span>
                         </button>
 
-                        <!-- 中列：左(上一個單位) + 中央圓形4格 + 右(下一個單位) -->
+                        <!-- 中列：左(上一個單位) + 中央圓形4格(左上 T Block / 右上 M Block / 左下 Annex / 右下 Sys) + 右(下一個單位) -->
                         <div class="w-full grid grid-cols-[28px_1fr_28px] items-center gap-1">
-                            <!-- 左：上一個單位 -->
+                            <!-- 左：上一個單位（首次點擊從 T Block G/F 開始） -->
                             <button type="button" onclick="cycleJoystickWard(-1)" title="上一個單位（首次點擊從 T Block G/F 開始）"
                                 class="kiosk-nav-btn h-24 rounded-xl bg-gradient-to-b from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-white border border-emerald-400/50 flex flex-col items-center justify-center gap-1 cursor-pointer shadow-xs">
                                 <i class="fa-solid fa-chevron-left text-[10px]"></i>
@@ -230,7 +227,7 @@
                                 </div>
                             </div>
 
-                            <!-- 右：下一個單位 -->
+                            <!-- 右：下一個單位（首次點擊從 T Block G/F 開始） -->
                             <button type="button" onclick="cycleJoystickWard(1)" title="下一個單位（首次點擊從 T Block G/F 開始）"
                                 class="kiosk-nav-btn h-24 rounded-xl bg-gradient-to-b from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white border border-emerald-400/50 flex flex-col items-center justify-center gap-1 cursor-pointer shadow-xs">
                                 <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -245,6 +242,7 @@
                             <i class="fa-solid fa-chevron-down text-[9px]"></i>
                         </button>
                     </div>
+
                 </div>
             </div>
         </div>
@@ -3832,47 +3830,10 @@
         let dragStartOffsetX = 0;
         let dragStartOffsetY = 0;
         let hasStartedWardNavigationFromTGF = false;
-        let isJoystickCollapsed = false;
-        
-        function toggleJoystickCollapse(forceState = null) {
-            isJoystickCollapsed = (typeof forceState === 'boolean') ? forceState : !isJoystickCollapsed;
-
-            const pad = document.getElementById('kioskJoystick');
-            const handle = document.getElementById('joystickDragHandle');
-            const body = document.getElementById('joystickControlsBody');
-            const icon = document.getElementById('joystickCollapseIcon');
-            const btnDown = document.getElementById('btnJoyScaleDown');
-            const btnUp = document.getElementById('btnJoyScaleUp');
-            if (!pad || !handle || !body || !icon) return;
-
-            if (isJoystickCollapsed) {
-                // 收合為 1 欄迷你膠囊：隱藏主體與 - / + 按鈕，只留單位名稱與展開圖示
-                body.classList.add('hidden');
-                if (btnDown) btnDown.classList.add('hidden');
-                if (btnUp) btnUp.classList.add('hidden');
-
-                pad.classList.remove('w-[196px]', 'sm:w-[216px]', 'p-2', 'rounded-2xl');
-                pad.classList.add('w-auto', 'max-w-[165px]', 'px-2.5', 'py-1.5', 'rounded-full');
-                handle.classList.remove('pb-1', 'border-b', 'border-slate-100');
-                icon.className = 'fa-solid fa-expand';
-            } else {
-                // 展開回完整搖桿：恢復顯示主體與 - / + 按鈕
-                body.classList.remove('hidden');
-                if (btnDown) btnDown.classList.remove('hidden');
-                if (btnUp) btnUp.classList.remove('hidden');
-
-                pad.classList.remove('w-auto', 'max-w-[165px]', 'px-2.5', 'py-1.5', 'rounded-full');
-                pad.classList.add('w-[196px]', 'sm:w-[216px]', 'p-2', 'rounded-2xl');
-                handle.classList.add('pb-1', 'border-b', 'border-slate-100');
-                icon.className = 'fa-solid fa-compress';
-            }
-            applyJoystickTransform();
-        }
 
         function computeResponsiveJoystickScale() {
             const mapWrapper = document.getElementById('mapWrapper');
             const wrapperWidth = mapWrapper ? mapWrapper.clientWidth : window.innerWidth;
-            if (isJoystickCollapsed) return 1.0;
             const autoFactor = Math.max(0.55, Math.min(1.0, wrapperWidth / 640));
             return parseFloat((autoFactor * joyUserScale).toFixed(2));
         }
@@ -3880,7 +3841,6 @@
         function applyJoystickTransform() {
             const pad = document.getElementById('kioskJoystick');
             if (!pad) return;
-            pad.style.transformOrigin = 'bottom left';
             const finalScale = computeResponsiveJoystickScale();
             pad.style.transform = `translate3d(${joyOffsetX}px, ${joyOffsetY}px, 0) scale(${finalScale})`;
         }
