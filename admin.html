@@ -53,16 +53,25 @@
             transform: scale(0.93);
         }
     
-        /* 只有 Unscanned Asset 在地圖上 highlight */
+        /* Stocktake Unscanned Asset 明顯高亮（參考 Pending 高亮光環與脈動效果） */
+        @keyframes stocktakeUnscannedPulse {
+            0%, 100% {
+                box-shadow: 0 0 0 5px rgba(244, 63, 94, 0.92), 0 0 0 9px rgba(251, 113, 133, 0.45), 0 10px 22px rgba(225, 29, 72, 0.65);
+            }
+            50% {
+                box-shadow: 0 0 0 8px rgba(244, 63, 94, 0.72), 0 0 0 13px rgba(251, 113, 133, 0.35), 0 14px 26px rgba(225, 29, 72, 0.85);
+            }
+        }
         .stocktake-unscanned-pin > div {
-            box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.8), 0 8px 18px rgba(244, 63, 94, 0.48);
-            transform: scale(1.26);
-            z-index: 40;
+            transform: scale(1.36) !important;
+            z-index: 46 !important;
+            border-color: #be123c !important;
+            animation: stocktakeUnscannedPulse 1.4s ease-in-out infinite;
         }
 
-        /* 常態 Pending Badge 樣式（帶有 pendingAction 時平時直接顯示） */
+        /* 僅在 .highlight-mode 啟用時顯示 Pending Badge，平時不顯示 */
         .pending-badge-pill {
-            display: inline-flex;
+            display: none;
             align-items: center;
             gap: 3px;
             font-size: 10px;
@@ -72,6 +81,9 @@
             border-radius: 9999px;
             border-width: 1px;
             transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+        .pending-row-card.highlight-mode .pending-badge-pill {
+            display: inline-flex;
         }
         .pending-badge-transfer {
             background-color: #eff6ff;
@@ -90,6 +102,7 @@
         }
 
         .pending-pin-badge {
+            display: none;
             position: absolute;
             top: -6px;
             left: -6px;
@@ -102,17 +115,19 @@
             line-height: 1;
             color: #ffffff;
             border: 1.5px solid #ffffff;
-            display: inline-flex;
             align-items: center;
             justify-content: center;
             box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
+        .asset-pin-marker.highlight-mode .pending-pin-badge {
+            display: inline-flex;
+        }
         .pending-pin-badge.is-transfer { background-color: #2563eb; }
         .pending-pin-badge.is-condemn  { background-color: #e11d48; }
         .pending-pin-badge.is-surplus  { background-color: #d97706; }
 
-        /* 高亮切換按鈕：切換 .highlight-mode 時，不改變原本有沒有標記，僅讓符合條件的標記／列更高亮 */
+        /* 高亮切換按鈕：切換 .highlight-mode，僅讓符合條件的標記／列顯示並高亮 */
         @keyframes pendingHighlightPulse {
             0%, 100% {
                 box-shadow: 0 0 0 4px var(--pending-ring-color, rgba(59, 130, 246, 0.55)), 0 8px 20px var(--pending-glow-color, rgba(37, 99, 235, 0.45));
@@ -377,7 +392,7 @@
                     </span>
                 </button>
 
-                <!-- 3 個待處理預審高亮切換按鈕（切換 .highlight-mode，不改變平時既有 Badge 顯示） -->
+                <!-- 3 個待處理預審高亮切換按鈕（切換 .highlight-mode，僅於高亮模式顯示徽章與高亮） -->
                 <div class="grid grid-cols-3 gap-1.5" id="pendingHighlightControls">
                     <button type="button" id="btnHighlightTransfer" onclick="togglePendingHighlight('Transfer')" aria-pressed="false"
                         class="px-2 py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
@@ -690,7 +705,6 @@
             });
         }
 
-        // 簡化時間格式：只顯示 DD/MM/YYYY HH:mm，不顯示 GMT 與時區長串
         function formatShortDateTime(input) {
             if (!input) return '--/--/---- --:--';
             const rawStr = String(input).trim();
@@ -2351,10 +2365,9 @@
                 // 只有 Unscanned Asset 才 highlight；Successful 不 highlight；Unidentified 不在地圖顯示
                 const isUnscannedHighlight = isStocktakeUnscannedAsset(asset);
 
-                // 常態 Pending Badge：只要帶有 pendingAction，平時就會顯示對應顏色的 Badge
                 const pendingInfo = getNormalizedPendingAction(asset);
                 const pendingMeta = getPendingBadgeMeta(pendingInfo);
-                // 高亮切換按鈕：切換 .highlight-mode，不改變原本有沒有標記，僅讓符合條件的標記更高亮
+                // 高亮切換按鈕：切換 .highlight-mode，僅於高亮模式顯示徽章並讓符合條件的標記更高亮
                 const isPendingHighlightMode = Boolean(pendingMeta && pendingHighlightState[pendingMeta.type]);
 
                 if (isPendingHighlightMode) {
@@ -2364,18 +2377,18 @@
                     marker.classList.add(pendingMeta.pinRingClass);
                 }
 
-                const pendingBadgeHtml = pendingMeta
+                const pendingBadgeHtml = (pendingMeta && isPendingHighlightMode)
                     ? `<span title="${pendingMeta.label.replace(/"/g, '&quot;')}" class="pending-pin-badge ${pendingMeta.pinClass}">${pendingMeta.shortCode}</span>`
                     : '';
 
                 const stRingClass = isUnscannedHighlight ? 'stocktake-unscanned-pin' : '';
                 const stBadgeHtml = isUnscannedHighlight
-                    ? `<span title="Unscanned Asset（待尋找 Highlight）" class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center border border-white shadow-xs text-[8px] font-black">!</span>`
+                    ? `<span title="Unscanned Asset（待尋找 Highlight）" class="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white flex items-center justify-center border-2 border-white shadow-md text-[10px] font-black animate-bounce">!</span>`
                     : '';
 
                 if (isNonAssetItem(asset)) {
                     marker.innerHTML = `
-                        <div title="${getItemDisplayTitle(asset)}${pendingMeta ? ` · ${pendingMeta.label}` : ''}" class="relative flex items-center justify-center w-7 h-7 rounded-lg bg-teal-500 border-2 border-teal-700 text-white shadow-md transition-transform hover:scale-110 ${stRingClass} ${
+                        <div title="${getItemDisplayTitle(asset)}${pendingMeta && isPendingHighlightMode ? ` · ${pendingMeta.label}` : ''}" class="relative flex items-center justify-center w-7 h-7 rounded-lg bg-teal-500 border-2 border-teal-700 text-white shadow-md transition-transform hover:scale-110 ${stRingClass} ${
                             isHighlighted ? 'ring-4 ring-amber-400 animate-bounce scale-125 z-30' : ''
                         }">
                             <i class="fa-solid fa-tag text-xs text-white"></i>
@@ -2389,7 +2402,7 @@
                         : '';
 
                     marker.innerHTML = `
-                        <div title="${asset.eam} — ${asset.description || ''}${pendingMeta ? ` · ${pendingMeta.label}` : ''}" class="relative flex items-center justify-center w-7 h-7 rounded-full border-2 shadow-md transition-transform hover:scale-110 ${typeConfig.bg} ${typeConfig.border} ${stRingClass} ${
+                        <div title="${asset.eam} — ${asset.description || ''}${pendingMeta && isPendingHighlightMode ? ` · ${pendingMeta.label}` : ''}" class="relative flex items-center justify-center w-7 h-7 rounded-full border-2 shadow-md transition-transform hover:scale-110 ${typeConfig.bg} ${typeConfig.border} ${stRingClass} ${
                             isHighlighted ? 'ring-4 ring-amber-400 animate-bounce scale-125 z-30' : ''
                         }">
                             <i class="fa-solid ${typeConfig.icon} text-xs ${typeConfig.color}"></i>
@@ -2460,8 +2473,8 @@
                 const infoDiv = document.createElement('div');
                 infoDiv.className = 'flex items-center gap-3.5 flex-1 min-w-0';
 
-                // 常態 Pending Badge：只要資料帶有 pendingAction，平時就會顯示對應顏色的 Badge
-                const constantPendingBadgeHtml = pendingMeta
+                // 僅於進入 .highlight-mode 時顯示 Pending Badge，平時不顯示
+                const constantPendingBadgeHtml = (pendingMeta && isRowHighlightMode)
                     ? `<span class="pending-badge-pill ${pendingMeta.pillClass} shrink-0"><i class="fa-solid ${pendingMeta.icon} text-[9px]"></i>${pendingMeta.type}</span>`
                     : '';
 
@@ -2495,7 +2508,7 @@
 
                     const owners = getPairOwnerAssets(asset);
                     let pendingSummaryHtml = '';
-                    if (pa) {
+                    if (pa && isRowHighlightMode) {
                         if (pa.type === 'Transfer') {
                             pendingSummaryHtml = `<p class="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-md px-2 py-0.5 mt-1 font-semibold truncate"><i class="fa-solid fa-right-left mr-1"></i>待 Transfer → ${pa.targetWard || '未指定'} (${pa.reason || '無原因'})</p>`;
                         } else if (pa.type === 'Condemn') {
@@ -3320,6 +3333,7 @@
                 const descDisplay = getItemDisplayTitle(asset);
                 const pa = getNormalizedPendingAction(asset);
                 const pendingMeta = getPendingBadgeMeta(pa);
+                const showModalBadge = Boolean(pendingMeta && pendingHighlightState[pendingMeta.type]);
 
                 const nonAssetModal = document.createElement('div');
                 nonAssetModal.id = 'customActionModal';
@@ -3331,7 +3345,7 @@
                         </div>
                         <div class="flex items-center justify-center gap-1.5 mb-1 flex-wrap">
                             <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">Non-Asset</span>
-                            ${pendingMeta ? `<span class="pending-badge-pill ${pendingMeta.pillClass}"><i class="fa-solid ${pendingMeta.icon} text-[9px]"></i>${pendingMeta.type}</span>` : ''}
+                            ${showModalBadge ? `<span class="pending-badge-pill ${pendingMeta.pillClass}" style="display:inline-flex"><i class="fa-solid ${pendingMeta.icon} text-[9px]"></i>${pendingMeta.type}</span>` : ''}
                         </div>
                         <h3 class="text-sm font-bold mb-3 text-slate-800 break-words">${descDisplay}</h3>
 
@@ -3399,6 +3413,7 @@
             const typeConfig = getAssetTypeConfig(asset.description);
             const pa = getNormalizedPendingAction(asset);
             const pendingMeta = getPendingBadgeMeta(pa);
+            const showModalBadge = Boolean(pendingMeta && pendingHighlightState[pendingMeta.type]);
         
             const rawWard = (asset.ward || '').trim();
             const isTransferred = rawWard.toLowerCase() === 'transfer' || (asset.dept && asset.dept !== 'NSD');
@@ -3431,7 +3446,7 @@
                     </div>
                     <div class="flex items-center justify-center gap-1.5 mb-1 flex-wrap">
                         <h3 class="text-xs font-bold text-blue-600">${asset.eam}</h3>
-                        ${pendingMeta ? `<span class="pending-badge-pill ${pendingMeta.pillClass}"><i class="fa-solid ${pendingMeta.icon} text-[9px]"></i>${pendingMeta.type}</span>` : ''}
+                        ${showModalBadge ? `<span class="pending-badge-pill ${pendingMeta.pillClass}" style="display:inline-flex"><i class="fa-solid ${pendingMeta.icon} text-[9px]"></i>${pendingMeta.type}</span>` : ''}
                     </div>
                     <p class="text-[11px] text-slate-500 mb-3">${asset.description}</p>
         
@@ -4650,724 +4665,702 @@
 
         function getActiveStocktakeSession() {
             if (!stocktakeSessions || stocktakeSessions.length === 0) return null;
-            const found = stocktakeSessions.find(s => String(s.id) === String(activeStocktakeSessionId)) || stocktakeSessions[0];
-            return ensureSessionBuckets(found);
+            const found = stocktakeSessions.find(s => String(s.id) === String(activeStocktakeSessionId));
+            return ensureSessionBuckets(found || stocktakeSessions[0]);
         }
 
         function updateStocktakeBadges() {
-            syncSelectedStocktakeSessions();
             const countBadge = document.getElementById('stocktakeHistoryBadge');
+            const statusPill = document.getElementById('stocktakeOverlayStatusPill');
             if (countBadge) countBadge.innerText = String(stocktakeSessions.length);
-
-            const overlayPill = document.getElementById('stocktakeOverlayStatusPill');
-            if (overlayPill) {
-                const selectedCount = activeStocktakeSessionIds.length;
-                if (stocktakeMapOverlayEnabled && selectedCount > 0) {
-                    const unscannedTotal = getTotalSelectedUnscannedCount();
-                    overlayPill.innerText = `套用中 (${selectedCount}) · 未掃描 ${unscannedTotal}`;
-                    overlayPill.classList.remove('hidden');
+            if (statusPill) {
+                const selectedSessions = getSelectedStocktakeSessions();
+                if (stocktakeMapOverlayEnabled && selectedSessions.length > 0) {
+                    statusPill.classList.remove('hidden');
+                    statusPill.innerText = `套用中 (${selectedSessions.length})`;
                 } else {
-                    overlayPill.innerText = '地圖套用中';
-                    overlayPill.classList.add('hidden');
+                    statusPill.classList.add('hidden');
                 }
             }
+            updatePendingHighlightBadges();
         }
 
         function normalizeLookupKey(val) {
-            return String(val || '')
+            return String(val ?? '')
+                .normalize('NFKC')
                 .replace(/\u00a0/g, ' ')
-                .replace(/^0+/, '')
                 .trim()
                 .toLowerCase();
-        }
-
-        function hydrateMatchedItem(item) {
-            const eamKey = normalizeLookupKey(item.matchedEam || item.eam);
-            const snKey = normalizeLookupKey(item.matchedSerial || item.serial);
-
-            const liveAsset = (allAssets || []).find(a => {
-                const aEam = normalizeLookupKey(a.eam);
-                const aSn = normalizeLookupKey(a.serial);
-                return (eamKey && aEam === eamKey) || (snKey && aSn === snKey);
-            });
-
-            if (liveAsset) {
-                return {
-                    ...item,
-                    matchedEam: liveAsset.eam || item.matchedEam || item.eam || '',
-                    matchedSerial: liveAsset.serial || item.matchedSerial || item.serial || '',
-                    matchedDescription: liveAsset.description || item.matchedDescription || item.description || '',
-                    matchedBlock: liveAsset.block || item.matchedBlock || '',
-                    matchedFloor: liveAsset.floor || item.matchedFloor || '',
-                    matchedWard: liveAsset.ward || item.matchedWard || item.inputWard || '',
-                    matchedX: liveAsset.x !== undefined ? liveAsset.x : item.matchedX,
-                    matchedY: liveAsset.y !== undefined ? liveAsset.y : item.matchedY
-                };
-            }
-            return item;
         }
 
         function isStocktakeUnscannedAsset(asset) {
             const selectedSessions = getSelectedStocktakeSessions();
             if (!selectedSessions || selectedSessions.length === 0 || !asset) return false;
-            const assetEamKey = normalizeLookupKey(asset.eam);
-            if (!assetEamKey) return false;
+            const targetEam = normalizeLookupKey(asset.eam);
+            const targetSerial = normalizeLookupKey(asset.serial);
 
             return selectedSessions.some(session =>
-                (session.unscanned || []).some(u => normalizeLookupKey(u.matchedEam || u.eam) === assetEamKey)
+                (session.unscanned || []).some(u => {
+                    const uEam = normalizeLookupKey(u.matchedEam || u.eam);
+                    const uSerial = normalizeLookupKey(u.matchedSerial || u.serial);
+                    return (targetEam && uEam && targetEam === uEam) ||
+                           (targetSerial && targetSerial !== 'n/a' && uSerial && targetSerial === uSerial);
+                })
             );
         }
 
+        function hydrateMatchedItem(m) {
+            const masterList = Array.isArray(window.allAssets) && window.allAssets.length > 0
+                ? window.allAssets
+                : (allAssets || []);
+            const mEamKey = normalizeLookupKey(m.matchedEam || m.eam);
+            const mSerialKey = normalizeLookupKey(m.matchedSerial || m.serial);
+
+            const found = masterList.find(a => {
+                const aEamKey = normalizeLookupKey(a.eam);
+                const aSerialKey = normalizeLookupKey(a.serial);
+                return (mEamKey && aEamKey === mEamKey) ||
+                       (mSerialKey && mSerialKey !== 'n/a' && aSerialKey === mSerialKey);
+            });
+
+            if (found) {
+                return {
+                    ...m,
+                    matchedEam: found.eam || m.matchedEam || m.eam || '',
+                    matchedSerial: found.serial || m.matchedSerial || m.serial || 'N/A',
+                    matchedDescription: found.description || m.matchedDescription || m.description || '',
+                    matchedBlock: found.block || m.matchedBlock || '',
+                    matchedFloor: found.floor || m.matchedFloor || '',
+                    matchedWard: found.ward || m.matchedWard || '',
+                    matchedX: found.x !== undefined ? found.x : m.matchedX,
+                    matchedY: found.y !== undefined ? found.y : m.matchedY
+                };
+            }
+            return m;
+        }
+
         function initStocktakeFeature() {
+            if (document.getElementById('stocktakeImportModal')) return;
+
+            const importModal = document.createElement('div');
+            importModal.id = 'stocktakeImportModal';
+            importModal.className = 'hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4';
+            importModal.innerHTML = `
+                <div class="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-md shadow-2xl text-slate-800">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-bold text-indigo-700 flex items-center gap-2">
+                            <i class="fa-solid fa-file-excel"></i> 匯入 Stocktake 盤點檔 (.xlsx / .csv)
+                        </h3>
+                        <button type="button" onclick="closeStocktakeImportModal()" class="text-slate-400 hover:text-slate-700 font-bold text-base cursor-pointer">✕</button>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                        系統會依 <strong class="text-slate-700">EAM</strong> 與 <strong class="text-slate-700">Serial</strong> 比對資料庫，並依 <strong class="text-slate-700">Stock Taken Result</strong> 分流為：
+                        <span class="text-rose-600 font-bold">Unscanned Asset</span>、
+                        <span class="text-emerald-700 font-bold">Successful</span> 與
+                        <span class="text-amber-700 font-bold">Unidentified</span>。
+                    </p>
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <label class="block text-slate-600 font-semibold mb-1">盤點批次名稱（選填）:</label>
+                            <input id="stocktakeBatchNameInput" type="text" placeholder="例如：2026-11 Ward 3B 盤點"
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-slate-600 font-semibold mb-1">選擇 Excel / CSV 檔案: <span class="text-rose-500">*</span></label>
+                            <input id="stocktakeFileInput" type="file" accept=".xlsx,.xls,.csv"
+                                class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-200 rounded-xl p-1.5 cursor-pointer">
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mt-5">
+                        <button type="button" id="btnConfirmImportStocktake" onclick="processStocktakeFileImport()"
+                            class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold py-2.5 rounded-xl shadow cursor-pointer">
+                            開始比對並匯入
+                        </button>
+                        <button type="button" onclick="closeStocktakeImportModal()"
+                            class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs py-2.5 rounded-xl cursor-pointer">
+                            取消
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(importModal);
+
+            const historyModal = document.createElement('div');
+            historyModal.id = 'stocktakeHistoryModal';
+            historyModal.className = 'hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4';
+            historyModal.innerHTML = `
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 w-full max-w-4xl shadow-2xl text-slate-800 max-h-[90vh] flex flex-col">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0 gap-2 flex-wrap">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-clipboard-list text-indigo-600 text-base"></i>
+                            <h3 class="text-sm font-black text-slate-800">Stocktake 盤點記錄與分流明細</h3>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="closeStocktakeHistoryModal(); openStocktakeImportModal();"
+                                class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-file-import"></i>
+                                <span>匯入 Stocktake</span>
+                            </button>
+                            <button type="button" onclick="closeStocktakeHistoryModal()" class="text-slate-400 hover:text-slate-700 font-bold text-base px-2 cursor-pointer">✕</button>
+                        </div>
+                    </div>
+                    <div id="stocktakeHistoryBody" class="flex-1 overflow-y-auto py-4 space-y-4 text-xs"></div>
+                </div>
+            `;
+            document.body.appendChild(historyModal);
+
             updateStocktakeBadges();
             fetchStocktakeSessionsFromSheet();
         }
 
-        function openStocktakeHistoryModal() {
-            const existing = document.getElementById('stocktakeHistoryModal');
-            if (existing) existing.remove();
+        window.openStocktakeImportModal = function() {
+            const modal = document.getElementById('stocktakeImportModal');
+            if (!modal) return;
+            const nameInput = document.getElementById('stocktakeBatchNameInput');
+            const fileInput = document.getElementById('stocktakeFileInput');
+            if (nameInput) nameInput.value = '';
+            if (fileInput) fileInput.value = '';
+            modal.classList.remove('hidden');
+        };
 
-            syncSelectedStocktakeSessions();
+        window.closeStocktakeImportModal = function() {
+            const modal = document.getElementById('stocktakeImportModal');
+            if (modal) modal.classList.add('hidden');
+        };
 
-            const modal = document.createElement('div');
-            modal.id = 'stocktakeHistoryModal';
-            modal.className = 'fixed inset-0 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center z-50 p-4';
-            modal.innerHTML = `
-                <div class="bg-white border border-slate-200 rounded-2xl p-5 w-full max-w-2xl shadow-2xl text-slate-800 max-h-[90vh] flex flex-col">
-                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0 gap-2 flex-wrap">
-                        <div>
-                            <h3 class="text-sm font-black text-indigo-700 flex items-center gap-2">
-                                <i class="fa-solid fa-clipboard-list"></i> Stocktake 盤點記錄（可多選套用至地圖）
-                            </h3>
-                            <p class="text-[11px] text-slate-500 mt-0.5">勾選一或多筆記錄即可套用至地圖（僅未掃描 Asset 顯示高亮）；取消全部勾選則關閉地圖套用</p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" id="btnOpenImportFromHistory"
-                                class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-file-import"></i> 匯入 Stocktake
-                            </button>
-                            <button type="button" id="btnCloseStocktakeHistory"
-                                class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 py-1 cursor-pointer">✕</button>
-                        </div>
-                    </div>
+        window.openStocktakeHistoryModal = function() {
+            const modal = document.getElementById('stocktakeHistoryModal');
+            if (!modal) return;
+            renderStocktakeHistoryModalContent();
+            modal.classList.remove('hidden');
+        };
 
-                    <div id="stocktakeHistoryListBody" class="flex-1 overflow-y-auto py-3 space-y-2.5"></div>
-                </div>
-            `;
-            document.body.appendChild(modal);
+        window.closeStocktakeHistoryModal = function() {
+            const modal = document.getElementById('stocktakeHistoryModal');
+            if (modal) modal.classList.add('hidden');
+        };
 
-            document.getElementById('btnCloseStocktakeHistory').onclick = () => modal.remove();
-            document.getElementById('btnOpenImportFromHistory').onclick = () => {
-                modal.remove();
-                openStocktakeImportModal();
-            };
-
-            renderStocktakeHistoryList();
+        function findHeaderIndex(headers, candidates) {
+            const normalizedHeaders = headers.map(h => String(h || '').trim().toLowerCase().replace(/[\s_-]+/g, ''));
+            for (const cand of candidates) {
+                const cleanCand = cand.toLowerCase().replace(/[\s_-]+/g, '');
+                const exactIdx = normalizedHeaders.findIndex(h => h === cleanCand);
+                if (exactIdx !== -1) return exactIdx;
+            }
+            for (const cand of candidates) {
+                const cleanCand = cand.toLowerCase().replace(/[\s_-]+/g, '');
+                const partialIdx = normalizedHeaders.findIndex(h => h.includes(cleanCand));
+                if (partialIdx !== -1) return partialIdx;
+            }
+            return -1;
         }
 
-        function renderStocktakeHistoryList() {
-            const body = document.getElementById('stocktakeHistoryListBody');
-            if (!body) return;
+        function classifyStockTakenResult(rawResult) {
+            const norm = String(rawResult || '').trim().toLowerCase();
+            if (!norm) return 'unscanned';
+            if (
+                norm.includes('unidentified') ||
+                norm.includes('unknown') ||
+                norm.includes('not found') ||
+                norm.includes('unmatched') ||
+                norm.includes('未辨識') ||
+                norm.includes('查無') ||
+                norm.includes('不存在')
+            ) {
+                return 'unidentified';
+            }
+            if (
+                norm.includes('successful') ||
+                norm.includes('success') ||
+                norm.includes('matched') ||
+                norm.includes('scanned') ||
+                norm.includes('已掃描') ||
+                norm.includes('成功') ||
+                norm.includes('已盤')
+            ) {
+                return 'successful';
+            }
+            if (
+                norm.includes('unscanned') ||
+                norm.includes('not scanned') ||
+                norm.includes('missing') ||
+                norm.includes('未掃描') ||
+                norm.includes('漏掃') ||
+                norm.includes('未盤')
+            ) {
+                return 'unscanned';
+            }
+            return 'unscanned';
+        }
 
+        window.processStocktakeFileImport = function() {
+            const fileInput = document.getElementById('stocktakeFileInput');
+            const batchInput = document.getElementById('stocktakeBatchNameInput');
+            if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+                alert('請先選擇要匯入的 Excel 或 CSV 檔案！');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const customBatchName = (batchInput?.value || '').trim();
+            const reader = new FileReader();
+
+            reader.onload = async function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+
+                    if (!rows || rows.length < 2) {
+                        alert('檔案內容為空或缺少資料列！');
+                        return;
+                    }
+
+                    const headers = rows[0].map(h => String(h || '').trim());
+                    const eamColIdx = findHeaderIndex(headers, ['eam', 'eamno', 'eamcode', 'assetno', 'assetid', '編號']);
+                    const serialColIdx = findHeaderIndex(headers, ['serial', 'serialno', 'sn', 's/n', '序號']);
+                    const descColIdx = findHeaderIndex(headers, ['description', 'desc', 'type', '類型', '名稱', 'item']);
+                    const wardColIdx = findHeaderIndex(headers, ['ward', 'wardkey', 'location', '單位', '部門']);
+                    const remarkColIdx = findHeaderIndex(headers, ['remark', 'remarks', 'note', '備註']);
+                    const resultColIdx = findHeaderIndex(headers, [
+                        'stocktakenresult', 'stock taken result', 'result', 'status', 'scanstatus', '盤點結果', '狀態'
+                    ]);
+
+                    if (eamColIdx === -1 && serialColIdx === -1) {
+                        alert('找不到「EAM」或「Serial」欄位，請確認檔案標題列！');
+                        return;
+                    }
+
+                    const masterList = Array.isArray(window.allAssets) && window.allAssets.length > 0
+                        ? window.allAssets
+                        : (allAssets || []);
+
+                    const byEamMap = new Map();
+                    const bySerialMap = new Map();
+                    masterList.forEach(a => {
+                        const ek = normalizeLookupKey(a.eam);
+                        const sk = normalizeLookupKey(a.serial);
+                        if (ek && !byEamMap.has(ek)) byEamMap.set(ek, a);
+                        if (sk && sk !== 'n/a' && !bySerialMap.has(sk)) bySerialMap.set(sk, a);
+                    });
+
+                    const unscanned = [];
+                    const successful = [];
+                    const unidentified = [];
+
+                    for (let i = 1; i < rows.length; i++) {
+                        const row = rows[i];
+                        if (!row || row.every(cell => String(cell || '').trim() === '')) continue;
+
+                        const rawEam = eamColIdx !== -1 ? String(row[eamColIdx] || '').trim() : '';
+                        const rawSerial = serialColIdx !== -1 ? String(row[serialColIdx] || '').trim() : '';
+                        const rawDesc = descColIdx !== -1 ? String(row[descColIdx] || '').trim() : '';
+                        const rawWard = wardColIdx !== -1 ? String(row[wardColIdx] || '').trim() : '';
+                        const rawRemark = remarkColIdx !== -1 ? String(row[remarkColIdx] || '').trim() : '';
+                        const rawResult = resultColIdx !== -1 ? String(row[resultColIdx] || '').trim() : '';
+
+                        if (!rawEam && !rawSerial) continue;
+
+                        const eamKey = normalizeLookupKey(rawEam);
+                        const serialKey = normalizeLookupKey(rawSerial);
+
+                        const matchedAsset = (eamKey && byEamMap.get(eamKey)) ||
+                                             (serialKey && serialKey !== 'n/a' && bySerialMap.get(serialKey)) ||
+                                             null;
+
+                        let bucket = classifyStockTakenResult(rawResult);
+                        if (!rawResult) {
+                            bucket = matchedAsset ? 'unscanned' : 'unidentified';
+                        }
+
+                        const recordObj = {
+                            rowIndex: i + 1,
+                            eam: rawEam,
+                            serial: rawSerial,
+                            description: rawDesc,
+                            inputWard: rawWard,
+                            inputRemark: rawRemark,
+                            stockTakenResult: rawResult || (bucket === 'unidentified' ? 'Unidentified' : 'Unscanned'),
+                            matchedEam: matchedAsset ? matchedAsset.eam : '',
+                            matchedSerial: matchedAsset ? (matchedAsset.serial || 'N/A') : '',
+                            matchedDescription: matchedAsset ? (matchedAsset.description || '') : '',
+                            matchedBlock: matchedAsset ? (matchedAsset.block || '') : '',
+                            matchedFloor: matchedAsset ? (matchedAsset.floor || '') : '',
+                            matchedWard: matchedAsset ? (matchedAsset.ward || '') : '',
+                            matchedX: matchedAsset ? matchedAsset.x : undefined,
+                            matchedY: matchedAsset ? matchedAsset.y : undefined
+                        };
+
+                        if (bucket === 'unidentified') {
+                            unidentified.push(recordObj);
+                        } else if (bucket === 'successful') {
+                            successful.push(recordObj);
+                        } else {
+                            unscanned.push(recordObj);
+                        }
+                    }
+
+                    const totalCount = unscanned.length + successful.length + unidentified.length;
+                    if (totalCount === 0) {
+                        alert('檔案中沒有可比對的 EAM 或 Serial 資料！');
+                        return;
+                    }
+
+                    const newSession = {
+                        id: 'ST_' + Date.now(),
+                        batchName: customBatchName || file.name.replace(/\.[^.]+$/, ''),
+                        fileName: file.name,
+                        importedAt: formatShortDateTime(new Date()),
+                        totalCount,
+                        unscanned,
+                        successful,
+                        unidentified,
+                        unmatched: unidentified
+                    };
+
+                    const submitBtn = document.getElementById('btnConfirmImportStocktake');
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.innerText = '正在寫入 Google Sheet...';
+                    }
+
+                    try {
+                        await saveStocktakeSessionToSheet(newSession);
+                    } finally {
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.innerText = '開始比對並匯入';
+                        }
+                    }
+
+                    stocktakeSessions.unshift(newSession);
+                    activeStocktakeSessionId = newSession.id;
+                    if (!activeStocktakeSessionIds.includes(String(newSession.id))) {
+                        activeStocktakeSessionIds.push(String(newSession.id));
+                    }
+                    stocktakeMapOverlayEnabled = true;
+                    syncSelectedStocktakeSessions();
+                    updateStocktakeBadges();
+                    closeStocktakeImportModal();
+
+                    alert(
+                        `✅ Stocktake 匯入完成（已同步至 Google Sheet）！\n` +
+                        `總筆數：${totalCount}\n` +
+                        `• Unscanned Asset（未掃描）：${unscanned.length} 筆\n` +
+                        `• Successful（已掃描成功）：${successful.length} 筆\n` +
+                        `• Unidentified（未辨識）：${unidentified.length} 筆`
+                    );
+
+                    openStocktakeHistoryModal();
+                    renderSidebarWithPriority();
+                    const wardVal = document.getElementById('wardSelect')?.value || '';
+                    if (wardVal) renderAssetMarkers(currentFilteredAssets);
+                } catch (err) {
+                    alert('❌ 解析或儲存 Stocktake 檔案失敗：' + err);
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        };
+
+        window.toggleStocktakeSessionSelection = function(sessionId, checked) {
+            const idStr = String(sessionId);
+            if (checked) {
+                if (!activeStocktakeSessionIds.includes(idStr)) {
+                    activeStocktakeSessionIds.push(idStr);
+                }
+                activeStocktakeSessionId = idStr;
+                stocktakeMapOverlayEnabled = true;
+            } else {
+                activeStocktakeSessionIds = activeStocktakeSessionIds.filter(id => id !== idStr);
+                if (String(activeStocktakeSessionId) === idStr) {
+                    activeStocktakeSessionId = activeStocktakeSessionIds[0] || stocktakeSessions[0]?.id || null;
+                }
+                if (activeStocktakeSessionIds.length === 0) {
+                    stocktakeMapOverlayEnabled = false;
+                }
+            }
             syncSelectedStocktakeSessions();
+            updateStocktakeBadges();
+            renderSidebarWithPriority();
+            const wardVal = document.getElementById('wardSelect')?.value || '';
+            if (wardVal) renderAssetMarkers(currentFilteredAssets);
+            renderStocktakeHistoryModalContent();
+        };
+
+        window.toggleStocktakeMapOverlay = function(enable) {
+            if (enable) {
+                if (activeStocktakeSessionIds.length === 0 && activeStocktakeSessionId) {
+                    activeStocktakeSessionIds = [String(activeStocktakeSessionId)];
+                } else if (activeStocktakeSessionIds.length === 0 && stocktakeSessions.length > 0) {
+                    activeStocktakeSessionIds = [String(stocktakeSessions[0].id)];
+                    activeStocktakeSessionId = stocktakeSessions[0].id;
+                }
+                stocktakeMapOverlayEnabled = activeStocktakeSessionIds.length > 0;
+            } else {
+                stocktakeMapOverlayEnabled = false;
+            }
+            syncSelectedStocktakeSessions();
+            updateStocktakeBadges();
+            renderSidebarWithPriority();
+            const wardVal = document.getElementById('wardSelect')?.value || '';
+            if (wardVal) renderAssetMarkers(currentFilteredAssets);
+            renderStocktakeHistoryModalContent();
+        };
+
+        window.selectStocktakeSession = function(sessionId) {
+            activeStocktakeSessionId = sessionId;
+            const idStr = String(sessionId);
+            if (!activeStocktakeSessionIds.includes(idStr)) {
+                activeStocktakeSessionIds.push(idStr);
+            }
+            stocktakeMapOverlayEnabled = true;
+            syncSelectedStocktakeSessions();
+            updateStocktakeBadges();
+            renderSidebarWithPriority();
+            const wardVal = document.getElementById('wardSelect')?.value || '';
+            if (wardVal) renderAssetMarkers(currentFilteredAssets);
+            renderStocktakeHistoryModalContent();
+        };
+
+        window.locateStocktakeMatchedAsset = function(eam, serial) {
+            const masterList = Array.isArray(window.allAssets) && window.allAssets.length > 0
+                ? window.allAssets
+                : (allAssets || []);
+            const eamKey = normalizeLookupKey(eam);
+            const serialKey = normalizeLookupKey(serial);
+            const found = masterList.find(a =>
+                (eamKey && normalizeLookupKey(a.eam) === eamKey) ||
+                (serialKey && serialKey !== 'n/a' && normalizeLookupKey(a.serial) === serialKey)
+            );
+            if (!found) {
+                alert('找不到對應的 Asset 資料');
+                return;
+            }
+            closeStocktakeHistoryModal();
+            locateAndHighlightAsset(found);
+        };
+
+        window.quickAddUnidentifiedToMap = function(sessionId, rowIndex) {
+            const session = stocktakeSessions.find(s => String(s.id) === String(sessionId));
+            const bucketList = (session?.unidentified && session.unidentified.length > 0)
+                ? session.unidentified
+                : (session?.unmatched || []);
+            const item = bucketList.find(u => Number(u.rowIndex) === Number(rowIndex));
+            if (!item) return;
+
+            const currentWard = document.getElementById('wardSelect')?.value || '';
+            const currentBlock = document.getElementById('blockSelect')?.value || '';
+            const currentFloor = document.getElementById('floorSelect')?.value || '';
+
+            if (!currentWard || isLockedStatusWard(currentWard)) {
+                alert('請先在上方選擇有效的「單位 (Ward)」（不可為 Transfer / Condemn / Surplus），再到地圖點擊新增位置！');
+                return;
+            }
+
+            closeStocktakeHistoryModal();
+            pendingNewAssetEam = item.eam || '';
+            isRelocatingMode = false;
+            isMovingAsset = null;
+
+            const banner = document.getElementById('selectionBanner');
+            const bannerText = document.getElementById('bannerText');
+            if (banner && bannerText) {
+                banner.classList.remove('hidden');
+                bannerText.innerText = `請在地圖點擊新增 Unidentified 項目 [${item.eam || item.serial || '未命名'}] 的位置...`;
+            }
+
+            const mapContainer = document.getElementById('mapContainer');
+            if (mapContainer) {
+                mapContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            window.__pendingUnidentifiedPrefill = {
+                eam: item.eam || '',
+                serial: item.serial || 'SN',
+                description: item.description || ASSET_TYPES[0].label,
+                remark: item.inputRemark || '',
+                block: currentBlock,
+                floor: currentFloor,
+                ward: currentWard
+            };
+        };
+
+        function renderStocktakeHistoryModalContent() {
+            const bodyEl = document.getElementById('stocktakeHistoryBody');
+            if (!bodyEl) return;
 
             if (!stocktakeSessions || stocktakeSessions.length === 0) {
-                body.innerHTML = `
+                bodyEl.innerHTML = `
                     <div class="text-center py-10 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
-                        <p class="text-xs text-slate-500 font-semibold mb-3">目前尚未有已匯入的 Stocktake 記錄</p>
-                        <button type="button" id="btnEmptyImportNow"
-                            class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-xl shadow cursor-pointer">
-                            <i class="fa-solid fa-file-import mr-1"></i> 立即匯入 Stocktake 檔案
+                        <i class="fa-solid fa-inbox text-3xl text-slate-300 mb-2"></i>
+                        <p class="text-xs text-slate-500 font-semibold">目前尚無任何 Stocktake 匯入記錄</p>
+                        <button type="button" onclick="closeStocktakeHistoryModal(); openStocktakeImportModal();"
+                            class="mt-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">
+                            立即匯入第一份盤點檔
                         </button>
                     </div>
                 `;
-                const btnEmpty = document.getElementById('btnEmptyImportNow');
-                if (btnEmpty) {
-                    btnEmpty.onclick = () => {
-                        const m = document.getElementById('stocktakeHistoryModal');
-                        if (m) m.remove();
-                        openStocktakeImportModal();
-                    };
-                }
                 return;
             }
 
-            const selectedSet = new Set(activeStocktakeSessionIds.map(String));
+            const activeSession = ensureSessionBuckets(getActiveStocktakeSession());
+            const unscannedList = (activeSession.unscanned || []).map(hydrateMatchedItem);
+            const successfulList = (activeSession.successful || []).map(hydrateMatchedItem);
+            const unidentifiedList = (activeSession.unidentified && activeSession.unidentified.length > 0)
+                ? activeSession.unidentified
+                : (activeSession.unmatched || []);
 
-            body.innerHTML = stocktakeSessions.map(rawS => {
-                const s = ensureSessionBuckets(rawS);
-                const sid = String(s.id);
-                const isChecked = stocktakeMapOverlayEnabled && selectedSet.has(sid);
-                const isViewing = String(activeStocktakeSessionId) === sid;
-                const unscannedCount = (s.unscanned || []).length;
-                const successCount = (s.successful || []).length;
-                const unidentifiedCount = (s.unidentified || []).length;
+            const selectedCount = activeStocktakeSessionIds.length;
+            const totalSelectedUnscanned = getTotalSelectedUnscannedCount();
 
-                return `
-                    <div class="border ${isChecked ? 'border-emerald-400 bg-emerald-50/40 ring-2 ring-emerald-200' : (isViewing ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-200 bg-white')} rounded-2xl p-3.5 transition-all">
-                        <div class="flex items-start justify-between gap-3">
-                            <label class="flex items-start gap-2.5 flex-1 min-w-0 cursor-pointer">
-                                <input type="checkbox" data-overlay-sid="${sid}" ${isChecked ? 'checked' : ''}
-                                    class="stocktake-overlay-cb mt-1 w-4 h-4 rounded text-emerald-600 border-slate-300 focus:ring-emerald-500 cursor-pointer shrink-0">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="text-xs font-black text-slate-800 truncate">${s.fileName || 'Stocktake 記錄'}</span>
-                                        ${isChecked ? `<span class="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">已勾選套用地圖</span>` : ''}
-                                    </div>
-                                    <p class="text-[11px] text-slate-500 mt-0.5">
-                                        匯入時間：${formatShortDateTime(s.importedAt)} · 總列數 ${s.totalRows || 0}
-                                    </p>
-                                    <div class="flex items-center gap-1.5 mt-2 flex-wrap text-[10px] font-bold">
-                                        <span class="bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full">未掃描 ${unscannedCount}</span>
-                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">已掃描 ${successCount}</span>
-                                        <span class="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">未識別 ${unidentifiedCount}</span>
-                                    </div>
-                                </div>
-                            </label>
-
-                            <div class="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 shrink-0">
-                                <button type="button" data-view-sid="${sid}"
-                                    class="btn-view-stocktake-session bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl cursor-pointer">
-                                    查看明細
-                                </button>
-                                <button type="button" data-del-sid="${sid}"
-                                    class="btn-del-stocktake-session bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-bold px-2.5 py-1.5 rounded-xl cursor-pointer">
-                                    刪除
-                                </button>
-                            </div>
+            bodyEl.innerHTML = `
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-[11px] font-bold text-slate-600">已匯入批次（可複選多筆套用至地圖與右側未掃描清單，點擊名稱檢視分流）：</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="toggleStocktakeMapOverlay(${!stocktakeMapOverlayEnabled})"
+                                class="${stocktakeMapOverlayEnabled ? 'bg-amber-500 hover:bg-amber-400 text-white' : 'bg-emerald-600 hover:bg-emerald-500 text-white'} text-[11px] font-bold px-3 py-1 rounded-lg cursor-pointer transition-all">
+                                <i class="fa-solid ${stocktakeMapOverlayEnabled ? 'fa-eye-slash' : 'fa-map-location-dot'} mr-1"></i>
+                                ${stocktakeMapOverlayEnabled ? `取消套用 (${selectedCount} 筆)` : '套用勾選到地圖'}
+                            </button>
+                            <button type="button" onclick="deleteStocktakeSession('${activeSession.id}')"
+                                class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-bold px-2.5 py-1 rounded-lg cursor-pointer">
+                                <i class="fa-solid fa-trash mr-1"></i>刪除目前批次
+                            </button>
                         </div>
                     </div>
-                `;
-            }).join('');
-
-            body.querySelectorAll('.stocktake-overlay-cb').forEach(cb => {
-                cb.onchange = () => {
-                    const checkedIds = Array.from(body.querySelectorAll('.stocktake-overlay-cb:checked'))
-                        .map(el => String(el.getAttribute('data-overlay-sid')));
-
-                    activeStocktakeSessionIds = checkedIds;
-                    stocktakeMapOverlayEnabled = checkedIds.length > 0;
-                    if (checkedIds.length > 0) {
-                        activeStocktakeSessionId = checkedIds[0];
-                    }
-
-                    updateStocktakeBadges();
-                    syncLinkedSearchDatalists(getCurrentSearchCriteria());
-                    renderSidebarWithPriority();
-
-                    const wardVal = document.getElementById('wardSelect')?.value || '';
-                    if (wardVal) {
-                        renderAssetMarkers(currentFilteredAssets);
-                    }
-                    renderStocktakeHistoryList();
-                };
-            });
-
-            body.querySelectorAll('.btn-view-stocktake-session').forEach(btn => {
-                btn.onclick = () => {
-                    activeStocktakeSessionId = btn.getAttribute('data-view-sid');
-                    const m = document.getElementById('stocktakeHistoryModal');
-                    if (m) m.remove();
-                    openStocktakeResultModal(getActiveStocktakeSession(), 'unscanned');
-                };
-            });
-
-            body.querySelectorAll('.btn-del-stocktake-session').forEach(btn => {
-                btn.onclick = () => deleteStocktakeSession(btn.getAttribute('data-del-sid'));
-            });
-        }
-
-        function openStocktakeImportModal() {
-            const existing = document.getElementById('stocktakeImportModal');
-            if (existing) existing.remove();
-
-            const modal = document.createElement('div');
-            modal.id = 'stocktakeImportModal';
-            modal.className = 'fixed inset-0 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center z-50 p-4';
-            modal.innerHTML = `
-                <div class="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-md shadow-2xl text-slate-800">
-                    <div class="flex items-center justify-between mb-3">
-                        <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-file-import text-emerald-600"></i> 匯入 Stocktake 盤點表
-                        </h3>
-                        <button type="button" id="btnCloseStocktakeImport" class="text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer">✕</button>
+                    <div class="flex flex-wrap gap-2">
+                        ${stocktakeSessions.map(s => {
+                            const b = ensureSessionBuckets(s);
+                            const idStr = String(s.id);
+                            const isChecked = activeStocktakeSessionIds.includes(idStr);
+                            const isViewing = String(s.id) === String(activeSession.id);
+                            const unidLen = (b.unidentified && b.unidentified.length > 0) ? b.unidentified.length : (b.unmatched || []).length;
+                            return `
+                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] transition-all ${
+                                    isViewing
+                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                        : (isChecked ? 'bg-indigo-50 text-indigo-900 border-indigo-300' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300')
+                                }">
+                                    <input type="checkbox" ${isChecked ? 'checked' : ''}
+                                        onclick="event.stopPropagation(); toggleStocktakeSessionSelection('${s.id}', this.checked)"
+                                        title="勾選此批次套用到地圖與右側清單"
+                                        class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer">
+                                    <button type="button" onclick="selectStocktakeSession('${s.id}')" class="font-bold cursor-pointer text-left">
+                                        ${s.batchName} <span class="opacity-80 font-normal">(${s.importedAt})</span>
+                                        <span class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full ${isViewing ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-700 font-bold'}">未掃:${(b.unscanned || []).length}</span>
+                                        <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isViewing ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700 font-bold'}">成功:${(b.successful || []).length}</span>
+                                        <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isViewing ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-700 font-bold'}">未辨:${unidLen}</span>
+                                    </button>
+                                </div>
+                            `;
+                        }).join('')}
                     </div>
-                    <p class="text-[11px] text-slate-500 mb-4 leading-relaxed">
-                        支援 <strong>.xlsx / .xls / .csv</strong>。系統會自動比對 Asset 主檔並分為：<br>
-                        • <strong>未掃描</strong>（主檔有記錄但 Stock Taken Result 尚未掃描 → 地圖高亮）<br>
-                        • <strong>已掃描</strong>（主檔有記錄且已掃描 → 地圖不高亮）<br>
-                        • <strong>未識別</strong>（主檔查無此 Asset → 僅列於清單，不顯示於地圖）
-                    </p>
-                    <input id="stocktakeFileInput" type="file" accept=".xlsx,.xls,.csv"
-                        class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-slate-200 rounded-xl p-1.5 cursor-pointer mb-4">
-                    <div id="stocktakeImportStatus" class="text-[11px] text-slate-500 mb-4 hidden"></div>
-                    <div class="flex gap-2">
-                        <button type="button" id="btnConfirmStocktakeImport" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2.5 rounded-xl shadow cursor-pointer">開始解析並比對</button>
-                        <button type="button" id="btnCancelStocktakeImport" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs py-2.5 rounded-xl cursor-pointer">取消</button>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="bg-rose-50/80 border border-rose-200 rounded-xl p-3 text-center">
+                        <div class="text-[11px] text-rose-700 font-bold">Unscanned Asset（未掃描）</div>
+                        <div class="text-lg font-black text-rose-800">${unscannedList.length}</div>
+                        <div class="text-[10px] text-rose-600">地圖 Highlight + 右側清單</div>
+                    </div>
+                    <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3 text-center">
+                        <div class="text-[11px] text-emerald-700 font-bold">Successful（已掃描成功）</div>
+                        <div class="text-lg font-black text-emerald-800">${successfulList.length}</div>
+                        <div class="text-[10px] text-emerald-600">地圖不 Highlight</div>
+                    </div>
+                    <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 text-center">
+                        <div class="text-[11px] text-amber-700 font-bold">Unidentified（未辨識）</div>
+                        <div class="text-lg font-black text-amber-800">${unidentifiedList.length}</div>
+                        <div class="text-[10px] text-amber-600">不顯示於地圖</div>
+                    </div>
+                </div>
+
+                ${stocktakeMapOverlayEnabled && selectedCount > 0 ? `
+                    <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-3.5 py-2 text-[11px] flex items-center justify-between gap-2 flex-wrap">
+                        <span><i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>已勾選 <strong>${selectedCount}</strong> 個 Stocktake 批次套用中（共 <strong>${totalSelectedUnscanned}</strong> 項 Unscanned Asset 將於地圖 Highlight 並顯示於右側清單）。</span>
+                        <button type="button" onclick="toggleStocktakeMapOverlay(false)" class="text-emerald-800 underline font-bold cursor-pointer">關閉地圖套用</button>
+                    </div>
+                ` : ''}
+
+                <!-- 1. Unscanned Asset -->
+                <div class="border border-rose-200 rounded-2xl overflow-hidden">
+                    <div class="bg-rose-50 px-4 py-2.5 font-bold text-rose-800 flex items-center justify-between">
+                        <span><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Unscanned Asset（未掃描，地圖 Highlight）</span>
+                        <span>${unscannedList.length} 筆</span>
+                    </div>
+                    <div class="max-h-48 overflow-y-auto divide-y divide-slate-100">
+                        ${unscannedList.length === 0
+                            ? '<p class="text-center text-slate-400 py-4">無 Unscanned Asset</p>'
+                            : unscannedList.map(m => `
+                                <div class="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-rose-50/40">
+                                    <div class="min-w-0">
+                                        <p class="font-bold text-slate-800">EAM: <span class="text-blue-700">${m.matchedEam || m.eam || 'N/A'}</span> | SN: ${m.matchedSerial || m.serial || 'N/A'} <span class="text-[10px] text-slate-500">[${m.stockTakenResult || 'Unscanned'}]</span></p>
+                                        <p class="text-[11px] text-slate-500 truncate">${m.matchedDescription || m.description || '無類型'} — 位置: ${m.matchedWard || m.inputWard || '未設定'} (${m.matchedBlock || ''} ${m.matchedFloor || ''})</p>
+                                    </div>
+                                    <button type="button" onclick="locateStocktakeMatchedAsset('${(m.matchedEam || m.eam || '').replace(/'/g, "\\'")}', '${(m.matchedSerial || m.serial || '').replace(/'/g, "\\'")}')"
+                                        class="bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0 cursor-pointer">
+                                        地圖定位
+                                    </button>
+                                </div>
+                            `).join('')
+                        }
+                    </div>
+                </div>
+
+                <!-- 2. Successful -->
+                <div class="border border-emerald-200 rounded-2xl overflow-hidden">
+                    <div class="bg-emerald-50 px-4 py-2.5 font-bold text-emerald-800 flex items-center justify-between">
+                        <span><i class="fa-solid fa-circle-check mr-1.5"></i>Successful（已掃描成功，地圖不 Highlight）</span>
+                        <span>${successfulList.length} 筆</span>
+                    </div>
+                    <div class="max-h-44 overflow-y-auto divide-y divide-slate-100">
+                        ${successfulList.length === 0
+                            ? '<p class="text-center text-slate-400 py-4">無 Successful 項目</p>'
+                            : successfulList.map(m => `
+                                <div class="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-emerald-50/30">
+                                    <div class="min-w-0">
+                                        <p class="font-bold text-slate-800">EAM: <span class="text-emerald-700">${m.matchedEam || m.eam || 'N/A'}</span> | SN: ${m.matchedSerial || m.serial || 'N/A'} <span class="text-[10px] text-emerald-600">[${m.stockTakenResult || 'Successful'}]</span></p>
+                                        <p class="text-[11px] text-slate-500 truncate">${m.matchedDescription || m.description || '無類型'} — 位置: ${m.matchedWard || m.inputWard || '未設定'} (${m.matchedBlock || ''} ${m.matchedFloor || ''})</p>
+                                    </div>
+                                    <button type="button" onclick="locateStocktakeMatchedAsset('${(m.matchedEam || m.eam || '').replace(/'/g, "\\'")}', '${(m.matchedSerial || m.serial || '').replace(/'/g, "\\'")}')"
+                                        class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0 cursor-pointer">
+                                        查看位置
+                                    </button>
+                                </div>
+                            `).join('')
+                        }
+                    </div>
+                </div>
+
+                <!-- 3. Unidentified -->
+                <div class="border border-amber-200 rounded-2xl overflow-hidden">
+                    <div class="bg-amber-50 px-4 py-2.5 font-bold text-amber-800 flex items-center justify-between">
+                        <span><i class="fa-solid fa-circle-question mr-1.5"></i>Unidentified（未辨識，不顯示於地圖）</span>
+                        <span>${unidentifiedList.length} 筆</span>
+                    </div>
+                    <div class="max-h-48 overflow-y-auto divide-y divide-slate-100">
+                        ${unidentifiedList.length === 0
+                            ? '<p class="text-center text-slate-400 py-4">無 Unidentified 項目</p>'
+                            : unidentifiedList.map(u => `
+                                <div class="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-amber-50/40">
+                                    <div class="min-w-0">
+                                        <p class="font-bold text-slate-800">第 ${u.rowIndex} 列 — EAM: <span class="text-amber-700">${u.eam || '空白'}</span> | SN: ${u.serial || '空白'} <span class="text-[10px] text-amber-600">[${u.stockTakenResult || 'Unidentified'}]</span></p>
+                                        <p class="text-[11px] text-slate-500 truncate">${u.description || '無類型'} ${u.inputWard ? `| 匯入單位: ${u.inputWard}` : ''} ${u.inputRemark ? `| 備註: ${u.inputRemark}` : ''}</p>
+                                    </div>
+                                    <button type="button" onclick="quickAddUnidentifiedToMap('${activeSession.id}', ${u.rowIndex})"
+                                        class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0 cursor-pointer">
+                                        新增至地圖
+                                    </button>
+                                </div>
+                            `).join('')
+                        }
                     </div>
                 </div>
             `;
-            document.body.appendChild(modal);
-
-            document.getElementById('btnCloseStocktakeImport').onclick = () => modal.remove();
-            document.getElementById('btnCancelStocktakeImport').onclick = () => modal.remove();
-            document.getElementById('btnConfirmStocktakeImport').onclick = async () => {
-                const fileInput = document.getElementById('stocktakeFileInput');
-                const statusEl = document.getElementById('stocktakeImportStatus');
-                if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
-                    alert('請先選擇 Stocktake 檔案（.xlsx / .xls / .csv）！');
-                    return;
-                }
-                statusEl.classList.remove('hidden');
-                statusEl.innerHTML = '<span class="text-blue-600 font-semibold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>正在解析檔案並比對 Asset 主檔...</span>';
-
-                try {
-                    const file = fileInput.files[0];
-                    const parsedRows = await parseStocktakeSpreadsheetFile(file);
-                    const session = buildStocktakeComparisonSession(file.name, parsedRows);
-
-                    statusEl.innerHTML = '<span class="text-indigo-600 font-semibold"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>正在寫入 Google Sheet...</span>';
-                    await saveStocktakeSessionToSheet(session);
-
-                    stocktakeSessions.unshift(session);
-                    activeStocktakeSessionId = session.id;
-                    activeStocktakeSessionIds = [String(session.id)];
-                    stocktakeMapOverlayEnabled = true;
-                    updateStocktakeBadges();
-
-                    modal.remove();
-                    openStocktakeResultModal(session, 'unscanned');
-                } catch (err) {
-                    statusEl.innerHTML = `<span class="text-rose-600 font-semibold">❌ 解析或儲存失敗：${err.message || err}</span>`;
-                }
-            };
-        }
-
-        function parseStocktakeSpreadsheetFile(file) {
-            return new Promise((resolve, reject) => {
-                if (typeof XLSX === 'undefined') {
-                    reject(new Error('找不到 SheetJS (XLSX) 函式庫'));
-                    return;
-                }
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    try {
-                        const data = new Uint8Array(e.target.result);
-                        const workbook = XLSX.read(data, { type: 'array' });
-                        const firstSheetName = workbook.SheetNames[0];
-                        const worksheet = workbook.Sheets[firstSheetName];
-                        const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
-                        resolve(rows);
-                    } catch (err) {
-                        reject(err);
-                    }
-                };
-                reader.onerror = () => reject(new Error('讀取檔案失敗'));
-                reader.readAsArrayBuffer(file);
-            });
-        }
-
-        function pickFieldValue(row, candidateKeys) {
-            const keys = Object.keys(row || {});
-            for (const cand of candidateKeys) {
-                const target = cand.toLowerCase().replace(/[\s_/-]+/g, '');
-                const matchedKey = keys.find(k => k.toLowerCase().replace(/[\s_/-]+/g, '') === target);
-                if (matchedKey !== undefined && String(row[matchedKey]).trim() !== '') {
-                    return String(row[matchedKey]).trim();
-                }
-            }
-            return '';
-        }
-
-        function isStockTakenSuccessfulValue(rawResult) {
-            const val = String(rawResult || '').trim().toLowerCase();
-            if (!val) return false;
-            return (
-                val.includes('已掃描') ||
-                val.includes('成功') ||
-                val.includes('完成') ||
-                val.includes('scanned') ||
-                val.includes('success') ||
-                val.includes('matched') ||
-                val.includes('found') ||
-                val.includes('ok') ||
-                val.includes('yes') ||
-                val === 'y' ||
-                val === 'true' ||
-                val === '1'
-            );
-        }
-
-        function buildStocktakeComparisonSession(fileName, rows) {
-            const unscanned = [];
-            const successful = [];
-            const unidentified = [];
-
-            const eamMap = new Map();
-            const serialMap = new Map();
-            (allAssets || []).forEach(asset => {
-                const ek = normalizeLookupKey(asset.eam);
-                const sk = normalizeLookupKey(asset.serial);
-                if (ek) eamMap.set(ek, asset);
-                if (sk) serialMap.set(sk, asset);
-            });
-
-            (rows || []).forEach((row, idx) => {
-                const rawEam = pickFieldValue(row, ['EAM', 'EAM No', 'EAMNo', 'Asset No', 'AssetNo', 'Tag', 'Barcode', '編號']);
-                const rawSerial = pickFieldValue(row, ['Serial', 'Serial No', 'SerialNo', 'S/N', 'SN', '序號']);
-                const rawDesc = pickFieldValue(row, ['Description', 'Desc', 'Type', 'Asset Type', 'Item', '名稱', '類型']);
-                const rawWard = pickFieldValue(row, ['Ward', 'Location', 'Ward Key', 'WardKey', '單位']);
-                const rawRemark = pickFieldValue(row, ['Remark', 'Remarks', '備註']);
-                const rawResult = pickFieldValue(row, [
-                    'Stock Taken Result', 'StockTakenResult', 'Stock Taken', 'Scan Result', 'Result', 'Status', '盤點結果', '狀態'
-                ]);
-
-                if (!rawEam && !rawSerial && !rawDesc && !rawWard && !rawResult) return;
-
-                const ek = normalizeLookupKey(rawEam);
-                const sk = normalizeLookupKey(rawSerial);
-                const matchedAsset = (ek && eamMap.get(ek)) || (sk && serialMap.get(sk)) || null;
-
-                if (matchedAsset) {
-                    const isScannedOk = isStockTakenSuccessfulValue(rawResult);
-                    const recordObj = {
-                        rowIndex: idx + 2,
-                        eam: rawEam || matchedAsset.eam || '',
-                        serial: rawSerial || matchedAsset.serial || '',
-                        description: rawDesc || matchedAsset.description || '',
-                        inputWard: rawWard,
-                        inputRemark: rawRemark,
-                        stockTakenResult: rawResult || (isScannedOk ? '已掃描' : '未掃描'),
-                        matchedEam: matchedAsset.eam || '',
-                        matchedSerial: matchedAsset.serial || '',
-                        matchedDescription: matchedAsset.description || '',
-                        matchedBlock: matchedAsset.block || '',
-                        matchedFloor: matchedAsset.floor || '',
-                        matchedWard: matchedAsset.ward || '',
-                        matchedX: matchedAsset.x,
-                        matchedY: matchedAsset.y
-                    };
-
-                    if (isScannedOk) {
-                        successful.push(recordObj);
-                    } else {
-                        unscanned.push(recordObj);
-                    }
-                } else {
-                    unidentified.push({
-                        rowIndex: idx + 2,
-                        eam: rawEam,
-                        serial: rawSerial,
-                        description: rawDesc,
-                        inputWard: rawWard,
-                        inputRemark: rawRemark,
-                        stockTakenResult: rawResult || '未識別'
-                    });
-                }
-            });
-
-            return {
-                id: 'st_' + Date.now(),
-                fileName: fileName || 'Stocktake 匯入',
-                importedAt: formatShortDateTime(new Date()),
-                totalRows: unscanned.length + successful.length + unidentified.length,
-                unscanned,
-                successful,
-                unidentified,
-                unmatched: unidentified
-            };
-        }
-
-        function openStocktakeResultModal(session, initialTab = 'unscanned') {
-            const targetSession = ensureSessionBuckets(session || getActiveStocktakeSession());
-            if (!targetSession) {
-                openStocktakeHistoryModal();
-                return;
-            }
-            activeStocktakeSessionId = targetSession.id;
-
-            const existing = document.getElementById('stocktakeResultModal');
-            if (existing) existing.remove();
-
-            const modal = document.createElement('div');
-            modal.id = 'stocktakeResultModal';
-            modal.className = 'fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4';
-            modal.innerHTML = `
-                <div class="bg-white border border-slate-200 rounded-2xl p-5 w-full max-w-3xl shadow-2xl text-slate-800 max-h-[90vh] flex flex-col">
-                    <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 shrink-0">
-                        <div>
-                            <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-                                <i class="fa-solid fa-clipboard-check text-indigo-600"></i> Stocktake 比對結果 — ${targetSession.fileName}
-                            </h3>
-                            <p class="text-[11px] text-slate-500 mt-0.5">匯入時間：${formatShortDateTime(targetSession.importedAt)} · 總筆數 ${targetSession.totalRows}</p>
-                        </div>
-                        <button type="button" id="btnCloseStocktakeResult" class="text-slate-400 hover:text-slate-700 text-sm font-bold px-2 py-1 cursor-pointer">✕</button>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-2 py-3 border-b border-slate-100 shrink-0 flex-wrap">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <button type="button" id="tabStUnscanned" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all">
-                                未掃描 (${(targetSession.unscanned || []).length})
-                            </button>
-                            <button type="button" id="tabStSuccessful" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all">
-                                已掃描 (${(targetSession.successful || []).length})
-                            </button>
-                            <button type="button" id="tabStUnidentified" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all">
-                                未識別 (${(targetSession.unidentified || []).length})
-                            </button>
-                        </div>
-
-                        <button type="button" id="btnToggleMapOverlayFromModal"
-                            class="px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer transition-all ${
-                                stocktakeMapOverlayEnabled
-                                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300'
-                            }">
-                            <i class="fa-solid fa-map-location-dot"></i>
-                            <span>${stocktakeMapOverlayEnabled ? '已套用到地圖（點此取消）' : '套用到地圖'}</span>
-                        </button>
-                    </div>
-
-                    <div id="stocktakeResultListBody" class="flex-1 overflow-y-auto py-3 space-y-2"></div>
-                </div>
-            `;
-            document.body.appendChild(modal);
-
-            let currentTab = initialTab;
-            const tabUnscanned = document.getElementById('tabStUnscanned');
-            const tabSuccessful = document.getElementById('tabStSuccessful');
-            const tabUnidentified = document.getElementById('tabStUnidentified');
-            const listBody = document.getElementById('stocktakeResultListBody');
-
-            function renderTabContent() {
-                const activeClasses = ['bg-indigo-600', 'text-white', 'shadow-xs'];
-                const inactiveClasses = ['bg-slate-100', 'text-slate-600', 'hover:bg-slate-200'];
-
-                [tabUnscanned, tabSuccessful, tabUnidentified].forEach(btn => {
-                    btn.classList.remove(...activeClasses, ...inactiveClasses);
-                    btn.classList.add(...inactiveClasses);
-                });
-
-                const targetBtn = currentTab === 'unscanned'
-                    ? tabUnscanned
-                    : (currentTab === 'successful' ? tabSuccessful : tabUnidentified);
-                targetBtn.classList.remove(...inactiveClasses);
-                targetBtn.classList.add(...activeClasses);
-
-                if (currentTab === 'unscanned') {
-                    const list = targetSession.unscanned || [];
-                    if (list.length === 0) {
-                        listBody.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">目前沒有「未掃描」項目</p>';
-                        return;
-                    }
-                    listBody.innerHTML = list.map(rawItem => {
-                        const item = hydrateMatchedItem(rawItem);
-                        return `
-                            <div class="border border-rose-200 bg-rose-50/40 rounded-xl p-3 flex items-center justify-between gap-3">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="text-xs font-black text-rose-700">${item.matchedEam || item.eam || '無 EAM'}</span>
-                                        <span class="text-[10px] font-bold bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">未掃描 · 地圖高亮</span>
-                                        <span class="text-[10px] text-slate-500">Ward: <strong>${item.matchedWard || item.inputWard || 'N/A'}</strong></span>
-                                    </div>
-                                    <p class="text-xs font-semibold text-slate-800 truncate mt-0.5">${item.matchedDescription || item.description || '無類型'}</p>
-                                    <p class="text-[11px] text-slate-500">SN: ${item.matchedSerial || item.serial || 'N/A'} · 結果：${item.stockTakenResult || '未掃描'}</p>
-                                </div>
-                                <button type="button" data-locate-eam="${item.matchedEam || item.eam}"
-                                    class="btn-st-locate bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 cursor-pointer">
-                                    地圖定位
-                                </button>
-                            </div>
-                        `;
-                    }).join('');
-
-                    listBody.querySelectorAll('.btn-st-locate').forEach(btn => {
-                        btn.onclick = () => {
-                            const eamCode = btn.getAttribute('data-locate-eam');
-                            const found = findAssetByEam(eamCode);
-                            modal.remove();
-                            if (found) {
-                                locateAndHighlightAsset(found);
-                            } else {
-                                alert(`找不到 EAM [${eamCode}] 的地圖座標`);
-                            }
-                        };
-                    });
-                } else if (currentTab === 'successful') {
-                    const list = targetSession.successful || [];
-                    if (list.length === 0) {
-                        listBody.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">目前沒有「已掃描」項目</p>';
-                        return;
-                    }
-                    listBody.innerHTML = list.map(rawItem => {
-                        const item = hydrateMatchedItem(rawItem);
-                        return `
-                            <div class="border border-emerald-200 bg-emerald-50/40 rounded-xl p-3 flex items-center justify-between gap-3">
-                                <div class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        <span class="text-xs font-black text-emerald-700">${item.matchedEam || item.eam || '無 EAM'}</span>
-                                        <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">已掃描 · 不高亮</span>
-                                        <span class="text-[10px] text-slate-500">Ward: <strong>${item.matchedWard || item.inputWard || 'N/A'}</strong></span>
-                                    </div>
-                                    <p class="text-xs font-semibold text-slate-800 truncate mt-0.5">${item.matchedDescription || item.description || '無類型'}</p>
-                                    <p class="text-[11px] text-slate-500">SN: ${item.matchedSerial || item.serial || 'N/A'} · 結果：${item.stockTakenResult || '已掃描'}</p>
-                                </div>
-                                <button type="button" data-locate-eam="${item.matchedEam || item.eam}"
-                                    class="btn-st-locate bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 cursor-pointer">
-                                    地圖定位
-                                </button>
-                            </div>
-                        `;
-                    }).join('');
-
-                    listBody.querySelectorAll('.btn-st-locate').forEach(btn => {
-                        btn.onclick = () => {
-                            const eamCode = btn.getAttribute('data-locate-eam');
-                            const found = findAssetByEam(eamCode);
-                            modal.remove();
-                            if (found) {
-                                locateAndHighlightAsset(found);
-                            } else {
-                                alert(`找不到 EAM [${eamCode}] 的地圖座標`);
-                            }
-                        };
-                    });
-                } else {
-                    const list = targetSession.unidentified || [];
-                    if (list.length === 0) {
-                        listBody.innerHTML = '<p class="text-xs text-slate-400 text-center py-8">目前沒有「未識別」項目</p>';
-                        return;
-                    }
-                    listBody.innerHTML = list.map((item, idx) => `
-                        <div class="border border-amber-200 bg-amber-50/40 rounded-xl p-3 flex items-center justify-between gap-3">
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-xs font-black text-amber-800">EAM: ${item.eam || '未填寫'}</span>
-                                    <span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">未識別 · 不顯示於地圖</span>
-                                    <span class="text-[10px] text-slate-500">SN: ${item.serial || 'N/A'}</span>
-                                </div>
-                                <p class="text-xs font-semibold text-slate-800 truncate mt-0.5">${item.description || '無描述'}</p>
-                                <p class="text-[11px] text-slate-500">輸入 Ward: ${item.inputWard || 'N/A'} · 結果：${item.stockTakenResult || '未識別'}</p>
-                            </div>
-                            <button type="button" data-unid-idx="${idx}"
-                                class="btn-create-from-unid bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shrink-0 cursor-pointer">
-                                建立 Asset
-                            </button>
-                        </div>
-                    `).join('');
-
-                    listBody.querySelectorAll('.btn-create-from-unid').forEach(btn => {
-                        btn.onclick = () => {
-                            const idx = parseInt(btn.getAttribute('data-unid-idx'), 10);
-                            const unidItem = list[idx];
-                            if (!unidItem) return;
-                            modal.remove();
-                            openCreateAssetFromUnidentifiedModal(unidItem);
-                        };
-                    });
-                }
-            }
-
-            tabUnscanned.onclick = () => { currentTab = 'unscanned'; renderTabContent(); };
-            tabSuccessful.onclick = () => { currentTab = 'successful'; renderTabContent(); };
-            tabUnidentified.onclick = () => { currentTab = 'unidentified'; renderTabContent(); };
-
-            document.getElementById('btnToggleMapOverlayFromModal').onclick = () => {
-                if (stocktakeMapOverlayEnabled) {
-                    stocktakeMapOverlayEnabled = false;
-                    activeStocktakeSessionIds = [];
-                } else {
-                    stocktakeMapOverlayEnabled = true;
-                    activeStocktakeSessionIds = [String(targetSession.id)];
-                }
-                updateStocktakeBadges();
-                syncLinkedSearchDatalists(getCurrentSearchCriteria());
-                renderSidebarWithPriority();
-                const wardVal = document.getElementById('wardSelect')?.value || '';
-                if (wardVal) renderAssetMarkers(currentFilteredAssets);
-                openStocktakeResultModal(targetSession, currentTab);
-            };
-
-            document.getElementById('btnCloseStocktakeResult').onclick = () => modal.remove();
-            renderTabContent();
-        }
-
-        function openCreateAssetFromUnidentifiedModal(unidItem) {
-            const existing = document.getElementById('createFromUnidModal');
-            if (existing) existing.remove();
-
-            const typeOptionsHtml = ASSET_TYPES.map(t => `<option value="${t.label}">${t.label}</option>`).join('');
-            const modal = document.createElement('div');
-            modal.id = 'createFromUnidModal';
-            modal.className = 'fixed inset-0 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center z-50 p-4';
-            modal.innerHTML = `
-                <div class="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-sm shadow-2xl text-slate-800">
-                    <h3 class="text-xs font-black text-blue-700 mb-3 flex items-center gap-2">
-                        <i class="fa-solid fa-plus-circle"></i> 從未識別項目建立 Asset
-                    </h3>
-                    <div class="space-y-2.5 text-xs">
-                        <div>
-                            <label class="block text-slate-600 mb-1 font-semibold">EAM 編號: <span class="text-rose-500">*</span></label>
-                            <input id="unidNewEam" type="text" value="${unidItem.eam || ''}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2">
-                        </div>
-                        <div>
-                            <label class="block text-slate-600 mb-1 font-semibold">Serial 編號:</label>
-                            <input id="unidNewSerial" type="text" value="${unidItem.serial || 'SN'}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2">
-                        </div>
-                        <div>
-                            <label class="block text-slate-600 mb-1 font-semibold">Asset 類型 (Type):</label>
-                            <select id="unidNewType" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2">${typeOptionsHtml}</select>
-                        </div>
-                        <div>
-                            <label class="block text-slate-600 mb-1 font-semibold">Ward Key: <span class="text-rose-500">*</span></label>
-                            <input id="unidNewWard" type="text" value="${unidItem.inputWard || (document.getElementById('wardSelect')?.value || '')}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2">
-                        </div>
-                        <div>
-                            <label class="block text-slate-600 mb-1 font-semibold">備註 (Remark):</label>
-                            <input id="unidNewRemark" type="text" value="${unidItem.inputRemark || ''}" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2">
-                        </div>
-                    </div>
-                    <div class="flex gap-2 mt-5">
-                        <button type="button" id="btnConfirmCreateUnid" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold py-2.5 rounded-xl cursor-pointer">建立並儲存</button>
-                        <button type="button" id="btnCancelCreateUnid" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs py-2.5 rounded-xl cursor-pointer">取消</button>
-                    </div>
-                </div>
-            `;
-            document.body.appendChild(modal);
-
-            document.getElementById('btnCancelCreateUnid').onclick = () => modal.remove();
-            document.getElementById('btnConfirmCreateUnid').onclick = () => {
-                const eam = (document.getElementById('unidNewEam')?.value || '').trim();
-                const serial = (document.getElementById('unidNewSerial')?.value || 'SN').trim();
-                const description = document.getElementById('unidNewType')?.value || ASSET_TYPES[0].label;
-                const ward = (document.getElementById('unidNewWard')?.value || '').trim();
-                const remark = (document.getElementById('unidNewRemark')?.value || '').trim();
-
-                if (!eam || !ward) {
-                    alert('請填寫 EAM 編號與 Ward Key！');
-                    return;
-                }
-
-                const hMatch = (floorHierarchyData || []).find(h => String(h.wardKey || '').trim().toLowerCase() === ward.toLowerCase());
-                const block = hMatch ? hMatch.block : (document.getElementById('blockSelect')?.value || 'T');
-                const floor = hMatch ? hMatch.floor : (document.getElementById('floorSelect')?.value || 'G/F');
-
-                modal.remove();
-                addNewAssetApi({
-                    recordType: 'Asset',
-                    eam,
-                    serial,
-                    dept: 'NSD',
-                    description,
-                    remark,
-                    pair: '',
-                    block,
-                    floor,
-                    ward,
-                    x: 50,
-                    y: 50
-                });
-            };
         }
     </script>
 </body>
