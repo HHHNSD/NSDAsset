@@ -3415,9 +3415,8 @@
                                     placeholder="選擇預設或輸入原因..."
                                     class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">
                                 <datalist id="paTransferReasonList">
-                                    <option value="For Project"></option>
-                                    <option value="支援病房運作"></option>
-                                    <option value="調配人手/設備"></option>
+                                    <option value="For Project (       ) "></option>
+                                    <option value="調配設備"></option>
                                 </datalist>
                             </div>
                         </div>
@@ -3431,10 +3430,10 @@
                                     placeholder="選擇預設或輸入損壞情況..."
                                     class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-rose-500">
                                 <datalist id="paDamageLevelList">
+                                    <option value="螢幕裂開"></option>
+                                    <option value="無法充電"></option>
                                     <option value="零件損壞"></option>
-                                    <option value="Monitor 裂開"></option>
                                     <option value="系統損壞"></option>
-                                    <option value="無法開機/老化"></option>
                                 </datalist>
                             </div>
                             <div>
@@ -3444,10 +3443,10 @@
                                     placeholder="選擇預設或輸入跟進狀態..."
                                     class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-rose-500">
                                 <datalist id="paFollowUpList">
-                                    <option value="跟進的工程單"></option>
-                                    <option value="找了 Vendor"></option>
-                                    <option value="待處理"></option>
-                                    <option value="待收回"></option>
+                                    <option value="待確認"></option>
+                                    <option value="待回收"></option>
+                                    <option value="跟進工程單(      )"></option>
+                                    <option value="跟進Vendor(      )"></option>
                                 </datalist>
                             </div>
                         </div>
@@ -3461,8 +3460,7 @@
                                     placeholder="選擇預設或輸入 Surplus 原因..."
                                     class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-amber-500">
                                 <datalist id="paSurplusReasonList">
-                                    <option value="多了 (Excess)"></option>
-                                    <option value="沒用 (Unused)"></option>
+                                    <option value="庫存過剩"></option>
                                     <option value="已升級替換"></option>
                                 </datalist>
                             </div>
@@ -3689,10 +3687,10 @@
                         <!-- 底部小按鈕：執行正式辦理 & 管理員操作 -->
                         <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                             <button type="button" id="btnBossExecuteOfficial" class="flex-1 bg-amber-500 hover:bg-amber-400 text-white text-[11px] font-bold py-2 px-3 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all">
-                                <i class="fa-solid fa-file-signature"></i> 執行正式辦理
+                                <i class="fa-solid fa-file-signature"></i> 批准
                             </button>
                             <button type="button" id="btnBossAdminMenu" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all">
-                                <i class="fa-solid fa-sliders"></i> 管理員操作
+                                <i class="fa-solid fa-sliders"></i> 操作界面
                             </button>
                         </div>
                     </div>
