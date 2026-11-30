@@ -572,7 +572,7 @@ function openPendingActionSetupModal(asset) {
                         <!-- Transfer 專屬欄位 -->
                         <div id="paTransferFields" class="space-y-3">
                             <div>
-                                <label class="block text-slate-600 mb-1 font-semibold">1. 目標 Ward（可下拉選擇或自行輸入）：<span class="text-rose-500">*</span></label>
+                                <label class="block text-slate-600 mb-1 font-semibold">1. 目標 Ward：<span class="text-rose-500">*</span></label>
                                 <input id="paTargetWardInput" list="paWardDatalist" type="text"
                                     value="${currentPa && currentPa.type === 'Transfer' ? currentPa.targetWard.replace(/"/g, '&quot;') : ''}"
                                     placeholder="選擇現有 Ward 或輸入目標單位..."
@@ -580,15 +580,14 @@ function openPendingActionSetupModal(asset) {
                                 <datalist id="paWardDatalist">${wardDatalistHtml}</datalist>
                             </div>
                             <div>
-                                <label class="block text-slate-600 mb-1 font-semibold">2. 原因（可選預設或自由輸入 Freetext）：<span class="text-rose-500">*</span></label>
+                                <label class="block text-slate-600 mb-1 font-semibold">2. 原因：<span class="text-rose-500">*</span></label>
                                 <input id="paTransferReasonInput" list="paTransferReasonList" type="text"
                                     value="${currentPa && currentPa.type === 'Transfer' ? currentPa.reason.replace(/"/g, '&quot;') : ''}"
                                     placeholder="選擇預設或輸入原因..."
                                     class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">
                                 <datalist id="paTransferReasonList">
-                                    <option value="For Project"></option>
-                                    <option value="支援病房運作"></option>
-                                    <option value="調配人手/設備"></option>
+                                    <option value="For Project (      )"></option>
+                                    <option value="調配設備"></option>
                                 </datalist>
                             </div>
                         </div>
@@ -596,29 +595,30 @@ function openPendingActionSetupModal(asset) {
                         <!-- Condemn 專屬欄位 -->
                         <div id="paCondemnFields" class="hidden space-y-3">
                             <div>
-                                <label class="block text-slate-600 mb-1 font-semibold">1. 損壞程度（可選預設或自由輸入 Freetext）：<span class="text-rose-500">*</span></label>
+                                <label class="block text-slate-600 mb-1 font-semibold">1. 損壞程度：<span class="text-rose-500">*</span></label>
                                 <input id="paDamageLevelInput" list="paDamageLevelList" type="text"
                                     value="${currentPa && currentPa.type === 'Condemn' ? currentPa.damageLevel.replace(/"/g, '&quot;') : ''}"
                                     placeholder="選擇預設或輸入損壞情況..."
                                     class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-rose-500">
                                 <datalist id="paDamageLevelList">
-                                    <option value="零件損壞"></option>
-                                    <option value="Monitor 裂開"></option>
-                                    <option value="系統損壞"></option>
-                                    <option value="無法開機/老化"></option>
+                                    <option value="無法充電"></option>
+                                    <option value="螢幕裂開"></option>
+                                    <option value="硬件損壞"></option>
+                                    <option value="軟件損壞"></option>
                                 </datalist>
                             </div>
                             <div>
-                                <label class="block text-slate-600 mb-1 font-semibold">2. Follow-up 狀態（可選預設或自由輸入）：<span class="text-rose-500">*</span></label>
+                                <label class="block text-slate-600 mb-1 font-semibold">2. Follow-up 狀態：<span class="text-rose-500">*</span></label>
                                 <input id="paFollowUpInput" list="paFollowUpList" type="text"
                                     value="${currentPa && currentPa.type === 'Condemn' ? currentPa.followUpStatus.replace(/"/g, '&quot;') : ''}"
                                     placeholder="選擇預設或輸入跟進狀態..."
                                     class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-rose-500">
                                 <datalist id="paFollowUpList">
-                                    <option value="跟進的工程單"></option>
-                                    <option value="找了 Vendor"></option>
+                                    <option value="待確認"></option>
                                     <option value="待處理"></option>
                                     <option value="待收回"></option>
+                                    <option value="工程單(      )"></option>
+                                    <option value="Vendor(      )"></option>
                                 </datalist>
                             </div>
                         </div>
@@ -626,14 +626,13 @@ function openPendingActionSetupModal(asset) {
                         <!-- Surplus 專屬欄位 -->
                         <div id="paSurplusFields" class="hidden space-y-3">
                             <div>
-                                <label class="block text-slate-600 mb-1 font-semibold">原因（可選預設或自由輸入 Freetext）：<span class="text-rose-500">*</span></label>
+                                <label class="block text-slate-600 mb-1 font-semibold">原因：<span class="text-rose-500">*</span></label>
                                 <input id="paSurplusReasonInput" list="paSurplusReasonList" type="text"
                                     value="${currentPa && currentPa.type === 'Surplus' ? currentPa.reason.replace(/"/g, '&quot;') : ''}"
                                     placeholder="選擇預設或輸入 Surplus 原因..."
                                     class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-amber-500">
                                 <datalist id="paSurplusReasonList">
-                                    <option value="多了 (Excess)"></option>
-                                    <option value="沒用 (Unused)"></option>
+                                    <option value="庫存過剩"></option>
                                     <option value="已升級替換"></option>
                                 </datalist>
                             </div>
