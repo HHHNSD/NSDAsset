@@ -383,7 +383,7 @@
         }
 
         function normalizeSerialValue(val) {
-            const s = String(val ?? '').normalize('NFKC').replace(/ /g, ' ').trim();
+            const s = String(val ?? '').normalize('NFKC').replace(/\u00a0/g, ' ').trim();
             return s !== '' ? s : 'N/A';
         }
 
@@ -2954,7 +2954,7 @@
         }
 
         function normalizeLookupKey(val) {
-            return String(val || '').normalize('NFKC').replace(/ /g, ' ').trim().replace(/^0+/, '').toLowerCase();
+            return String(val || '').normalize('NFKC').replace(/\u00a0/g, ' ').trim().replace(/^0+/, '').toLowerCase();
         }
 
         function isStocktakeUnscannedAsset(asset) {
