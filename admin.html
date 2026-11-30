@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -51,6 +50,20 @@
         }
         .kiosk-nav-btn:active {
             transform: scale(0.93);
+        }
+        .kiosk-joystick-pad.is-collapsed {
+            width: auto !important;
+            min-width: 112px;
+            max-width: 170px;
+            padding: 6px 8px;
+        }
+        .kiosk-joystick-pad.is-collapsed #joystickDragHandle {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+        .kiosk-joystick-pad.is-collapsed .joy-scale-btn,
+        .kiosk-joystick-pad.is-collapsed .joy-collapsible-body {
+            display: none !important;
         }
     
         /* 只有 Unscanned Asset 在地圖上 highlight */
@@ -155,20 +168,21 @@
                             </span>
                             <div class="flex items-center gap-0.5 shrink-0" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">
                                 <button type="button" onclick="adjustJoystickScale(-0.15)" title="縮小搖桿"
-                                    class="w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold cursor-pointer">
+                                    class="joy-scale-btn w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold cursor-pointer">
                                     <i class="fa-solid fa-minus"></i>
                                 </button>
                                 <button type="button" onclick="adjustJoystickScale(0.15)" title="放大搖桿"
-                                    class="w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold cursor-pointer">
+                                    class="joy-scale-btn w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold cursor-pointer">
                                     <i class="fa-solid fa-plus"></i>
                                 </button>
-                                <button type="button" onclick="resetJoystickTransform()" title="重設位置與大小"
+                                <button type="button" id="joystickToggleBtn" onclick="toggleJoystickCollapse()" title="收合為 1 欄迷你膠囊"
                                     class="w-5 h-5 rounded-md bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-700 flex items-center justify-center text-[9px] font-bold cursor-pointer">
-                                    <i class="fa-solid fa-rotate-left"></i>
+                                    <i id="joystickToggleIcon" class="fa-solid fa-compress"></i>
                                 </button>
                             </div>
                         </div>
 
+                        <div class="joy-collapsible-body w-full flex flex-col items-center gap-1">
                         <!-- 上：往上層 (Floor ▲) -->
                         <button type="button" onclick="cycleJoystickFloor(1)" title="往上層 Floor（到最高樓層自動換 Block）"
                             class="kiosk-nav-btn w-full h-6 rounded-xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 hover:from-sky-400 hover:via-blue-500 hover:to-indigo-500 text-white border border-blue-400/50 flex items-center justify-center gap-1 text-[10px] font-extrabold cursor-pointer shadow-xs">
@@ -241,6 +255,7 @@
                             <span id="joystickFloorDownText">Floor ▼</span>
                             <i class="fa-solid fa-chevron-down text-[9px]"></i>
                         </button>
+                        </div>
                     </div>
 
                 </div>
@@ -3847,6 +3862,28 @@
 
         function adjustJoystickScale(delta) {
             joyUserScale = Math.max(0.5, Math.min(1.45, parseFloat((joyUserScale + delta).toFixed(2))));
+            applyJoystickTransform();
+        }
+
+        let isJoystickCollapsed = false;
+
+        function toggleJoystickCollapse() {
+            const pad = document.getElementById('kioskJoystick');
+            const btn = document.getElementById('joystickToggleBtn');
+            const icon = document.getElementById('joystickToggleIcon');
+            if (!pad) return;
+
+            isJoystickCollapsed = !isJoystickCollapsed;
+            pad.classList.toggle('is-collapsed', isJoystickCollapsed);
+            pad.classList.toggle('rounded-full', isJoystickCollapsed);
+            pad.classList.toggle('rounded-2xl', !isJoystickCollapsed);
+
+            if (btn) {
+                btn.title = isJoystickCollapsed ? '展開搖桿' : '收合為 1 欄迷你膠囊';
+            }
+            if (icon) {
+                icon.className = isJoystickCollapsed ? 'fa-solid fa-expand' : 'fa-solid fa-compress';
+            }
             applyJoystickTransform();
         }
 
