@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -58,6 +57,22 @@
             box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.8), 0 8px 18px rgba(244, 63, 94, 0.48);
             transform: scale(1.26);
             z-index: 40;
+        }
+        /* 待處理預審 Highlight 標記 */
+        .pending-transfer-pin > div {
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.85), 0 8px 20px rgba(37, 99, 235, 0.55);
+            transform: scale(1.26);
+            z-index: 42;
+        }
+        .pending-condemn-pin > div {
+            box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.85), 0 8px 20px rgba(225, 29, 72, 0.55);
+            transform: scale(1.26);
+            z-index: 42;
+        }
+        .pending-surplus-pin > div {
+            box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.85), 0 8px 20px rgba(217, 119, 6, 0.55);
+            transform: scale(1.26);
+            z-index: 42;
         }
 </style>
 </head>
@@ -233,8 +248,8 @@
 
         <!-- 右側：Stocktake 操作列 + 獨立欄位Asset清單與搜尋面板 -->
         <aside class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col h-full shadow-sm overflow-hidden min-h-0">
-            <!-- 收合為單一「Stocktake 記錄」按鈕，節省空間 -->
-            <div id="stocktakeToolbar" class="mb-3 pb-3 border-b border-slate-100 shrink-0">
+            <!-- 收合為單一「Stocktake 記錄」按鈕 + 待處理 Highlight 切換列 -->
+            <div id="stocktakeToolbar" class="mb-3 pb-3 border-b border-slate-100 shrink-0 space-y-2">
                 <button type="button" onclick="openStocktakeHistoryModal()"
                     class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-xs flex items-center justify-between cursor-pointer transition-all">
                     <span class="flex items-center gap-2">
@@ -246,6 +261,25 @@
                         <span id="stocktakeHistoryBadge" class="bg-white text-indigo-700 text-[10px] font-black px-2 py-0.5 rounded-full">0</span>
                     </span>
                 </button>
+
+                <!-- 3 個待處理預審 Highlight 切換按鈕 -->
+                <div class="grid grid-cols-3 gap-1.5" id="pendingHighlightControls">
+                    <button type="button" id="btnHighlightTransfer" onclick="togglePendingHighlight('Transfer')"
+                        class="px-2 py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
+                        <span class="flex items-center gap-1"><i class="fa-solid fa-right-left text-[10px]"></i>Transfer</span>
+                        <span id="badgePendingTransfer" class="text-[10px] font-black bg-white/90 text-blue-700 px-1.5 py-0.2 rounded-full border border-blue-200">0</span>
+                    </button>
+                    <button type="button" id="btnHighlightCondemn" onclick="togglePendingHighlight('Condemn')"
+                        class="px-2 py-1.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
+                        <span class="flex items-center gap-1"><i class="fa-solid fa-ban text-[10px]"></i>Condemn</span>
+                        <span id="badgePendingCondemn" class="text-[10px] font-black bg-white/90 text-rose-700 px-1.5 py-0.2 rounded-full border border-rose-200">0</span>
+                    </button>
+                    <button type="button" id="btnHighlightSurplus" onclick="togglePendingHighlight('Surplus')"
+                        class="px-2 py-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
+                        <span class="flex items-center gap-1"><i class="fa-solid fa-box-open text-[10px]"></i>Surplus</span>
+                        <span id="badgePendingSurplus" class="text-[10px] font-black bg-white/90 text-amber-700 px-1.5 py-0.2 rounded-full border border-amber-200">0</span>
+                    </button>
+                </div>
             </div>
 
             <div class="pb-3 border-b border-slate-100 mb-3 space-y-2 shrink-0">
@@ -366,6 +400,133 @@
         let pendingPairTargetAsset = null;
         const floorPlanCache = {};
         let isFloorPlanLoaded = false;
+
+        // 待處理預審與老細檢視模式狀態
+        let pendingHighlightState = {
+            Transfer: false,
+            Condemn: false,
+            Surplus: false
+        };
+
+        function getNormalizedPendingAction(asset) {
+            if (!asset || !asset.pendingAction) return null;
+            let pa = asset.pendingAction;
+            if (typeof pa === 'string') {
+                try { pa = JSON.parse(pa); } catch (e) { return null; }
+            }
+            if (!pa || typeof pa !== 'object' || !pa.type) return null;
+            const t = String(pa.type).trim();
+            if (!['Transfer', 'Condemn', 'Surplus'].includes(t)) return null;
+            return {
+                type: t,
+                targetWard: String(pa.targetWard || '').trim(),
+                reason: String(pa.reason || '').trim(),
+                damageLevel: String(pa.damageLevel || '').trim(),
+                followUpStatus: String(pa.followUpStatus || '').trim(),
+                updatedAt: String(pa.updatedAt || '').trim()
+            };
+        }
+
+        function isAnyPendingHighlightActive() {
+            return Boolean(pendingHighlightState.Transfer || pendingHighlightState.Condemn || pendingHighlightState.Surplus);
+        }
+
+        function getActivePendingHighlightTypes() {
+            return ['Transfer', 'Condemn', 'Surplus'].filter(t => pendingHighlightState[t]);
+        }
+
+        function updatePendingHighlightBadges() {
+            const counts = { Transfer: 0, Condemn: 0, Surplus: 0 };
+            (allAssets || []).forEach(a => {
+                const pa = getNormalizedPendingAction(a);
+                if (pa && counts[pa.type] !== undefined) {
+                    counts[pa.type] += 1;
+                }
+            });
+
+            const bT = document.getElementById('badgePendingTransfer');
+            const bC = document.getElementById('badgePendingCondemn');
+            const bS = document.getElementById('badgePendingSurplus');
+            if (bT) bT.innerText = String(counts.Transfer);
+            if (bC) bC.innerText = String(counts.Condemn);
+            if (bS) bS.innerText = String(counts.Surplus);
+
+            const styleMap = {
+                Transfer: {
+                    btnId: 'btnHighlightTransfer',
+                    badgeId: 'badgePendingTransfer',
+                    activeBtn: ['bg-blue-600', 'text-white', 'border-blue-700', 'ring-2', 'ring-blue-300'],
+                    inactiveBtn: ['bg-blue-50/70', 'hover:bg-blue-100', 'text-blue-700', 'border-blue-200'],
+                    activeBadge: ['bg-white', 'text-blue-700', 'border-blue-300'],
+                    inactiveBadge: ['bg-white/90', 'text-blue-700', 'border-blue-200']
+                },
+                Condemn: {
+                    btnId: 'btnHighlightCondemn',
+                    badgeId: 'badgePendingCondemn',
+                    activeBtn: ['bg-rose-600', 'text-white', 'border-rose-700', 'ring-2', 'ring-rose-300'],
+                    inactiveBtn: ['bg-rose-50/70', 'hover:bg-rose-100', 'text-rose-700', 'border-rose-200'],
+                    activeBadge: ['bg-white', 'text-rose-700', 'border-rose-300'],
+                    inactiveBadge: ['bg-white/90', 'text-rose-700', 'border-rose-200']
+                },
+                Surplus: {
+                    btnId: 'btnHighlightSurplus',
+                    badgeId: 'badgePendingSurplus',
+                    activeBtn: ['bg-amber-500', 'text-white', 'border-amber-600', 'ring-2', 'ring-amber-300'],
+                    inactiveBtn: ['bg-amber-50/70', 'hover:bg-amber-100', 'text-amber-700', 'border-amber-200'],
+                    activeBadge: ['bg-white', 'text-amber-700', 'border-amber-300'],
+                    inactiveBadge: ['bg-white/90', 'text-amber-700', 'border-amber-200']
+                }
+            };
+
+            Object.keys(styleMap).forEach(type => {
+                const cfg = styleMap[type];
+                const btn = document.getElementById(cfg.btnId);
+                const badge = document.getElementById(cfg.badgeId);
+                const isOn = Boolean(pendingHighlightState[type]);
+                if (btn) {
+                    btn.classList.remove(...cfg.activeBtn, ...cfg.inactiveBtn);
+                    btn.classList.add(...(isOn ? cfg.activeBtn : cfg.inactiveBtn));
+                }
+                if (badge) {
+                    badge.classList.remove(...cfg.activeBadge, ...cfg.inactiveBadge);
+                    badge.classList.add(...(isOn ? cfg.activeBadge : cfg.inactiveBadge));
+                }
+            });
+
+            const panelHeading = document.getElementById('rightPanelListHeading');
+            if (panelHeading) {
+                const activeTypes = getActivePendingHighlightTypes();
+                if (activeTypes.length > 0) {
+                    panelHeading.innerHTML = `<i class="fa-solid fa-eye text-amber-600"></i> 待處理預審清單 (${activeTypes.join(' / ')})`;
+                } else if (stocktakeMapOverlayEnabled && activeStocktakeSessionIds.length > 0) {
+                    panelHeading.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-600"></i> 未掃描Asset 清單與篩選`;
+                } else {
+                    panelHeading.innerHTML = `<i class="fa-solid fa-boxes-stacked text-blue-600"></i> 獨立欄位搜尋與清單`;
+                }
+            }
+        }
+
+        function togglePendingHighlight(type) {
+            if (!['Transfer', 'Condemn', 'Surplus'].includes(type)) return;
+            pendingHighlightState[type] = !pendingHighlightState[type];
+            updatePendingHighlightBadges();
+            syncLinkedSearchDatalists(getCurrentSearchCriteria());
+            renderSidebarWithPriority();
+
+            const wardVal = document.getElementById('wardSelect')?.value || '';
+            if (wardVal) {
+                renderAssetMarkers(currentFilteredAssets);
+            }
+        }
+
+        function getAllHighlightedPendingAssets() {
+            const activeTypes = new Set(getActivePendingHighlightTypes());
+            if (activeTypes.size === 0) return [];
+            return (allAssets || []).filter(a => {
+                const pa = getNormalizedPendingAction(a);
+                return pa && activeTypes.has(pa.type);
+            });
+        }
 
         // 簡化時間格式：只顯示 DD/MM/YYYY HH:mm，不顯示 GMT 與時區長串
         function formatShortDateTime(input) {
@@ -581,6 +742,7 @@
             });
 
             window.allAssets = allAssets;
+            updatePendingHighlightBadges();
             populateSearchDatalists();
 
             const targetFocus = focusEam
@@ -1199,11 +1361,14 @@
         }
 
         function syncLinkedSearchDatalists(criteria) {
+            const isPendingActive = isAnyPendingHighlightActive();
             const isOverlayActive = Boolean(stocktakeMapOverlayEnabled && getSelectedStocktakeSessions().length > 0);
             const wardSelect = document.getElementById('wardSelect');
-            const currentScopePool = isOverlayActive
-                ? getAllOverlayUnscannedAssets()
-                : ((wardSelect && wardSelect.value) ? currentFilteredAssets : allAssets);
+            const currentScopePool = isPendingActive
+                ? getAllHighlightedPendingAssets()
+                : (isOverlayActive
+                    ? getAllOverlayUnscannedAssets()
+                    : ((wardSelect && wardSelect.value) ? currentFilteredAssets : allAssets));
 
             const basePool = currentScopePool;
             const recType = criteria.recordType || 'ALL';
@@ -1305,8 +1470,19 @@
         }
         
         function renderSidebarWithPriority(fallbackAssets = null) {
+            const isPendingActive = isAnyPendingHighlightActive();
             const isOverlayActive = Boolean(stocktakeMapOverlayEnabled && getSelectedStocktakeSessions().length > 0);
             const hasFilter = hasActiveMultiSearch();
+
+            // 待處理預審 Highlight 開啟時：右側清單自動篩選出對應的待處理項目
+            if (isPendingActive) {
+                const pendingPool = getAllHighlightedPendingAssets();
+                const finalList = hasFilter
+                    ? filterAssetsByCriteria(pendingPool, getCurrentSearchCriteria(), null)
+                    : pendingPool;
+                renderAssetSidebarList(finalList);
+                return;
+            }
 
             // 套用地圖開啟時：無視右上角單位，以已勾選 Stocktake 的全部未掃描 Asset 為底；
             // 只有在篩選器有條件時才進一步篩選。
@@ -1449,6 +1625,7 @@
         function applyAllAssetsData(data, focusEam = null) {
             allAssets = data || [];
             window.allAssets = allAssets;
+            updatePendingHighlightBadges();
             populateSearchDatalists();
 
             if (focusEam) {
@@ -1649,6 +1826,7 @@
                 asset.x = autoCoords.x;
                 asset.y = autoCoords.y;
                 asset.pair = "";
+                asset.pendingAction = null;
 
                 const file = fileInput.files[0];
                 const standardizedFileName = buildStandardFileName(type, asset.eam, file.name);
@@ -2009,6 +2187,24 @@
 
                 // 只有 Unscanned Asset 才 highlight；Successful 不 highlight；Unidentified 不在地圖顯示
                 const isUnscannedHighlight = isStocktakeUnscannedAsset(asset);
+                const pendingInfo = getNormalizedPendingAction(asset);
+                const isPendingHighlighted = Boolean(pendingInfo && pendingHighlightState[pendingInfo.type]);
+
+                let pendingRingClass = '';
+                let pendingBadgeHtml = '';
+                if (isPendingHighlighted) {
+                    if (pendingInfo.type === 'Transfer') {
+                        pendingRingClass = 'pending-transfer-pin';
+                        pendingBadgeHtml = `<span title="待處理 Transfer" class="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center border border-white shadow-xs text-[8px] font-black">T</span>`;
+                    } else if (pendingInfo.type === 'Condemn') {
+                        pendingRingClass = 'pending-condemn-pin';
+                        pendingBadgeHtml = `<span title="待處理 Condemn" class="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center border border-white shadow-xs text-[8px] font-black">C</span>`;
+                    } else if (pendingInfo.type === 'Surplus') {
+                        pendingRingClass = 'pending-surplus-pin';
+                        pendingBadgeHtml = `<span title="待處理 Surplus" class="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-amber-500 text-white flex items-center justify-center border border-white shadow-xs text-[8px] font-black">S</span>`;
+                    }
+                }
+
                 const stRingClass = isUnscannedHighlight ? 'stocktake-unscanned-pin' : '';
                 const stBadgeHtml = isUnscannedHighlight
                     ? `<span title="Unscanned Asset（待尋找 Highlight）" class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center border border-white shadow-xs text-[8px] font-black">!</span>`
@@ -2016,10 +2212,11 @@
 
                 if (isNonAssetItem(asset)) {
                     marker.innerHTML = `
-                        <div title="${getItemDisplayTitle(asset)}" class="relative flex items-center justify-center w-7 h-7 rounded-lg bg-teal-500 border-2 border-teal-700 text-white shadow-md transition-transform hover:scale-110 ${stRingClass} ${
+                        <div title="${getItemDisplayTitle(asset)}" class="relative flex items-center justify-center w-7 h-7 rounded-lg bg-teal-500 border-2 border-teal-700 text-white shadow-md transition-transform hover:scale-110 ${stRingClass} ${pendingRingClass} ${
                             isHighlighted ? 'ring-4 ring-amber-400 animate-bounce scale-125 z-30' : ''
                         }">
                             <i class="fa-solid fa-tag text-xs text-white"></i>
+                            ${pendingBadgeHtml}
                             ${stBadgeHtml}
                         </div>
                     `;
@@ -2029,11 +2226,12 @@
                         : '';
 
                     marker.innerHTML = `
-                        <div class="relative flex items-center justify-center w-7 h-7 rounded-full border-2 shadow-md transition-transform hover:scale-110 ${typeConfig.bg} ${typeConfig.border} ${stRingClass} ${
+                        <div class="relative flex items-center justify-center w-7 h-7 rounded-full border-2 shadow-md transition-transform hover:scale-110 ${typeConfig.bg} ${typeConfig.border} ${stRingClass} ${pendingRingClass} ${
                             isHighlighted ? 'ring-4 ring-amber-400 animate-bounce scale-125 z-30' : ''
                         }">
                             <i class="fa-solid ${typeConfig.icon} text-xs ${typeConfig.color}"></i>
                             ${linkBadgeHtml}
+                            ${pendingBadgeHtml}
                             ${stBadgeHtml}
                         </div>
                     `;
@@ -2046,6 +2244,11 @@
                     e.stopPropagation();
                     if (isSelectingPairOnMap && pendingPairTargetAsset) {
                         await handleMapPinPairSelection(asset);
+                        return;
+                    }
+                    // 老細檢視模式：若該圖釘目前處於 Highlight 開啟且有待處理預審資料，直接顯示詳情卡
+                    if (isPendingHighlighted && pendingInfo) {
+                        openBossPendingCardModal(asset);
                         return;
                     }
                     openActionModal(asset);
@@ -2110,6 +2313,18 @@
                         : 'bg-blue-50 text-blue-600 border-blue-100';
 
                     const owners = getPairOwnerAssets(asset);
+                    const pa = getNormalizedPendingAction(asset);
+                    let pendingSummaryHtml = '';
+                    if (pa) {
+                        if (pa.type === 'Transfer') {
+                            pendingSummaryHtml = `<p class="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-md px-2 py-0.5 mt-1 font-semibold truncate"><i class="fa-solid fa-right-left mr-1"></i>待 Transfer → ${pa.targetWard || '未指定'} (${pa.reason || '無原因'})</p>`;
+                        } else if (pa.type === 'Condemn') {
+                            pendingSummaryHtml = `<p class="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-2 py-0.5 mt-1 font-semibold truncate"><i class="fa-solid fa-ban mr-1"></i>待 Condemn: ${pa.damageLevel || '未填損壞'} (${pa.followUpStatus || '待處理'})</p>`;
+                        } else if (pa.type === 'Surplus') {
+                            pendingSummaryHtml = `<p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-0.5 mt-1 font-semibold truncate"><i class="fa-solid fa-box-open mr-1"></i>待 Surplus: ${pa.reason || '無原因'}</p>`;
+                        }
+                    }
+
                     const remarkHtml = asset.remark ? `<p class="text-[11px] text-amber-600 mt-1 flex items-center gap-1"><i class="fa-solid fa-note-sticky"></i>備註: ${asset.remark}</p>` : '';
                     const pairHtml = asset.pair ? `<p class="text-[11px] text-indigo-600 mt-0.5 flex items-center gap-1"><i class="fa-solid fa-link"></i>配件: ${asset.pair}</p>` : '';
                     const ownerHtml = owners.length > 0 ? `<p class="text-[11px] text-purple-600 mt-0.5 flex items-center gap-1"><i class="fa-solid fa-crown"></i>所屬主件: ${owners.map(o => o.eam).join(', ')}</p>` : '';
@@ -2124,6 +2339,7 @@
                                 <span class="text-xs font-semibold px-2 py-0.5 rounded-md border shrink-0 ${badgeStyle}">${badgeText}</span>
                             </div>
                             <p class="text-sm font-semibold text-slate-800 truncate">${asset.description}</p>
+                            ${pendingSummaryHtml}
                             ${remarkHtml}
                             ${pairHtml}
                             ${ownerHtml}
@@ -3059,6 +3275,10 @@
                             <i class="fa-solid fa-link"></i> 綁定配件
                         </button>
                         
+                        <button id="btnPendingAction" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold py-2.5 px-4 rounded-xl transition-all shadow flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-hourglass-half"></i> 待處理 Transfer / Condemn / Surplus
+                        </button>
+
                         <button id="btnCondemn" class="w-full bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold py-2.5 px-4 rounded-xl transition-all shadow flex items-center justify-center gap-2 cursor-pointer">
                             <i class="fa-solid fa-right-left"></i> Transfer / Condemn / Surplus
                         </button>
@@ -3111,6 +3331,11 @@
                 openPairUpModal(asset);
             };
         
+            document.getElementById('btnPendingAction').onclick = () => {
+                modal.remove();
+                openPendingActionSetupModal(asset);
+            };
+
             document.getElementById('btnCondemn').onclick = () => {
                 modal.remove();
                 if (typeof openCondemnUploadModal === 'function') {
@@ -3130,6 +3355,378 @@
             document.getElementById('btnCloseModal').onclick = () => modal.remove();
         }
         
+
+        // ========== 1. 待處理 Transfer / Condemn / Surplus 預審設定視窗 ==========
+        function openPendingActionSetupModal(asset) {
+            const existing = document.getElementById('pendingActionSetupModal');
+            if (existing) existing.remove();
+
+            const currentPa = getNormalizedPendingAction(asset);
+            const initType = currentPa ? currentPa.type : 'Transfer';
+
+            // 取得現有 Ward 清單供下拉選擇
+            const wardOptions = [...new Set(
+                (floorHierarchyData || [])
+                    .map(h => String(h.wardKey || '').trim())
+                    .filter(w => w && !isLockedStatusWard(w) && w.toLowerCase() !== 'pending')
+            )].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+            const wardDatalistHtml = wardOptions.map(w => `<option value="${w}"></option>`).join('');
+
+            const modal = document.createElement('div');
+            modal.id = 'pendingActionSetupModal';
+            modal.className = 'fixed inset-0 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center z-50 p-4';
+            modal.innerHTML = `
+                <div class="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-sm shadow-2xl text-slate-800 max-h-[90vh] overflow-y-auto">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-xs font-black text-cyan-700 flex items-center gap-2">
+                            <i class="fa-solid fa-hourglass-half"></i> 待處理預審標記
+                        </h3>
+                        <button type="button" id="btnClosePendingSetup" class="text-slate-400 hover:text-slate-700 font-bold text-sm cursor-pointer">✕</button>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mb-4">
+                        Asset：<strong class="text-slate-800">${asset.eam}</strong> (${asset.description || '無類型'})
+                    </p>
+
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <label class="block text-slate-600 mb-1 font-bold">選擇待處理類型：</label>
+                            <select id="paTypeSelect" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold text-slate-800 focus:outline-none focus:border-cyan-500">
+                                <option value="Transfer" ${initType === 'Transfer' ? 'selected' : ''}>Transfer（待調配轉出）</option>
+                                <option value="Condemn" ${initType === 'Condemn' ? 'selected' : ''}>Condemn（待報廢評估）</option>
+                                <option value="Surplus" ${initType === 'Surplus' ? 'selected' : ''}>Surplus（待盈餘處理）</option>
+                            </select>
+                        </div>
+
+                        <!-- Transfer 專屬欄位 -->
+                        <div id="paTransferFields" class="space-y-3">
+                            <div>
+                                <label class="block text-slate-600 mb-1 font-semibold">1. 目標 Ward（可下拉選擇或自行輸入）：<span class="text-rose-500">*</span></label>
+                                <input id="paTargetWardInput" list="paWardDatalist" type="text"
+                                    value="${currentPa && currentPa.type === 'Transfer' ? currentPa.targetWard.replace(/"/g, '&quot;') : ''}"
+                                    placeholder="選擇現有 Ward 或輸入目標單位..."
+                                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">
+                                <datalist id="paWardDatalist">${wardDatalistHtml}</datalist>
+                            </div>
+                            <div>
+                                <label class="block text-slate-600 mb-1 font-semibold">2. 原因（可選預設或自由輸入 Freetext）：<span class="text-rose-500">*</span></label>
+                                <input id="paTransferReasonInput" list="paTransferReasonList" type="text"
+                                    value="${currentPa && currentPa.type === 'Transfer' ? currentPa.reason.replace(/"/g, '&quot;') : ''}"
+                                    placeholder="選擇預設或輸入原因..."
+                                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">
+                                <datalist id="paTransferReasonList">
+                                    <option value="For Project"></option>
+                                    <option value="支援病房運作"></option>
+                                    <option value="調配人手/設備"></option>
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <!-- Condemn 專屬欄位 -->
+                        <div id="paCondemnFields" class="hidden space-y-3">
+                            <div>
+                                <label class="block text-slate-600 mb-1 font-semibold">1. 損壞程度（可選預設或自由輸入 Freetext）：<span class="text-rose-500">*</span></label>
+                                <input id="paDamageLevelInput" list="paDamageLevelList" type="text"
+                                    value="${currentPa && currentPa.type === 'Condemn' ? currentPa.damageLevel.replace(/"/g, '&quot;') : ''}"
+                                    placeholder="選擇預設或輸入損壞情況..."
+                                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-rose-500">
+                                <datalist id="paDamageLevelList">
+                                    <option value="零件損壞"></option>
+                                    <option value="Monitor 裂開"></option>
+                                    <option value="系統損壞"></option>
+                                    <option value="無法開機/老化"></option>
+                                </datalist>
+                            </div>
+                            <div>
+                                <label class="block text-slate-600 mb-1 font-semibold">2. Follow-up 狀態（可選預設或自由輸入）：<span class="text-rose-500">*</span></label>
+                                <input id="paFollowUpInput" list="paFollowUpList" type="text"
+                                    value="${currentPa && currentPa.type === 'Condemn' ? currentPa.followUpStatus.replace(/"/g, '&quot;') : ''}"
+                                    placeholder="選擇預設或輸入跟進狀態..."
+                                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-rose-500">
+                                <datalist id="paFollowUpList">
+                                    <option value="跟進的工程單"></option>
+                                    <option value="找了 Vendor"></option>
+                                    <option value="待處理"></option>
+                                    <option value="待收回"></option>
+                                </datalist>
+                            </div>
+                        </div>
+
+                        <!-- Surplus 專屬欄位 -->
+                        <div id="paSurplusFields" class="hidden space-y-3">
+                            <div>
+                                <label class="block text-slate-600 mb-1 font-semibold">原因（可選預設或自由輸入 Freetext）：<span class="text-rose-500">*</span></label>
+                                <input id="paSurplusReasonInput" list="paSurplusReasonList" type="text"
+                                    value="${currentPa && currentPa.type === 'Surplus' ? currentPa.reason.replace(/"/g, '&quot;') : ''}"
+                                    placeholder="選擇預設或輸入 Surplus 原因..."
+                                    class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-amber-500">
+                                <datalist id="paSurplusReasonList">
+                                    <option value="多了 (Excess)"></option>
+                                    <option value="沒用 (Unused)"></option>
+                                    <option value="已升級替換"></option>
+                                </datalist>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-2 mt-5">
+                        <div class="flex gap-2">
+                            <button type="button" id="btnSavePendingSetup" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold py-2.5 rounded-xl shadow cursor-pointer">
+                                儲存待處理標記
+                            </button>
+                            <button type="button" id="btnCancelPendingSetup" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs py-2.5 rounded-xl cursor-pointer">
+                                取消
+                            </button>
+                        </div>
+                        ${currentPa ? `
+                            <button type="button" id="btnClearPendingSetup" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold py-2 rounded-xl cursor-pointer">
+                                <i class="fa-solid fa-eraser mr-1"></i> 清除此項待處理標記
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            const typeSel = document.getElementById('paTypeSelect');
+            const transferBox = document.getElementById('paTransferFields');
+            const condemnBox = document.getElementById('paCondemnFields');
+            const surplusBox = document.getElementById('paSurplusFields');
+
+            function syncPaSectionVisibility() {
+                const v = typeSel.value;
+                transferBox.classList.toggle('hidden', v !== 'Transfer');
+                condemnBox.classList.toggle('hidden', v !== 'Condemn');
+                surplusBox.classList.toggle('hidden', v !== 'Surplus');
+            }
+            typeSel.addEventListener('change', syncPaSectionVisibility);
+            syncPaSectionVisibility();
+
+            document.getElementById('btnClosePendingSetup').onclick = () => modal.remove();
+            document.getElementById('btnCancelPendingSetup').onclick = () => modal.remove();
+
+            const clearBtn = document.getElementById('btnClearPendingSetup');
+            if (clearBtn) {
+                clearBtn.onclick = async () => {
+                    asset.pendingAction = null;
+                    modal.remove();
+                    await updateAssetInSheet(asset, asset.eam);
+                };
+            }
+
+            document.getElementById('btnSavePendingSetup').onclick = async () => {
+                const selectedType = typeSel.value;
+                const nowStr = formatShortDateTime(new Date());
+                let payload = null;
+
+                if (selectedType === 'Transfer') {
+                    const targetWard = (document.getElementById('paTargetWardInput')?.value || '').trim();
+                    const reason = (document.getElementById('paTransferReasonInput')?.value || '').trim();
+                    if (!targetWard) {
+                        alert('請輸入或選擇「目標 Ward」！');
+                        return;
+                    }
+                    if (!reason) {
+                        alert('請輸入或選擇「原因」！');
+                        return;
+                    }
+                    payload = {
+                        type: 'Transfer',
+                        targetWard,
+                        reason,
+                        updatedAt: nowStr
+                    };
+                } else if (selectedType === 'Condemn') {
+                    const damageLevel = (document.getElementById('paDamageLevelInput')?.value || '').trim();
+                    const followUpStatus = (document.getElementById('paFollowUpInput')?.value || '').trim();
+                    if (!damageLevel) {
+                        alert('請輸入或選擇「損壞程度」！');
+                        return;
+                    }
+                    if (!followUpStatus) {
+                        alert('請輸入或選擇「Follow-up 狀態」！');
+                        return;
+                    }
+                    payload = {
+                        type: 'Condemn',
+                        damageLevel,
+                        followUpStatus,
+                        updatedAt: nowStr
+                    };
+                } else if (selectedType === 'Surplus') {
+                    const reason = (document.getElementById('paSurplusReasonInput')?.value || '').trim();
+                    if (!reason) {
+                        alert('請輸入或選擇「Surplus 原因」！');
+                        return;
+                    }
+                    payload = {
+                        type: 'Surplus',
+                        reason,
+                        updatedAt: nowStr
+                    };
+                }
+
+                asset.pendingAction = payload;
+                modal.remove();
+                await updateAssetInSheet(asset, asset.eam);
+            };
+        }
+
+        // ========== 2. 老細檢視模式：待處理項目詳情卡 ==========
+        function openBossPendingCardModal(asset) {
+            const existing = document.getElementById('bossPendingCardModal');
+            if (existing) existing.remove();
+
+            const pa = getNormalizedPendingAction(asset);
+            if (!pa) {
+                openActionModal(asset);
+                return;
+            }
+
+            const themeMap = {
+                Transfer: {
+                    headerBg: 'bg-gradient-to-r from-blue-600 to-indigo-600',
+                    badgeBg: 'bg-blue-50 text-blue-700 border-blue-200',
+                    icon: 'fa-right-left',
+                    title: '待處理 Transfer 預審詳情'
+                },
+                Condemn: {
+                    headerBg: 'bg-gradient-to-r from-rose-600 to-pink-600',
+                    badgeBg: 'bg-rose-50 text-rose-700 border-rose-200',
+                    icon: 'fa-ban',
+                    title: '待處理 Condemn 預審詳情'
+                },
+                Surplus: {
+                    headerBg: 'bg-gradient-to-r from-amber-500 to-orange-500',
+                    badgeBg: 'bg-amber-50 text-amber-800 border-amber-200',
+                    icon: 'fa-box-open',
+                    title: '待處理 Surplus 預審詳情'
+                }
+            };
+            const theme = themeMap[pa.type] || themeMap.Transfer;
+
+            let detailRowsHtml = '';
+            if (pa.type === 'Transfer') {
+                detailRowsHtml = `
+                    <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-slate-500">目前位置：</span>
+                            <span class="text-xs font-bold text-slate-800">${asset.ward || '未設定'} (${asset.block || ''} ${asset.floor || ''})</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-slate-500">目標 Ward：</span>
+                            <span class="text-xs font-black text-blue-700 bg-white px-2.5 py-0.5 rounded-lg border border-blue-200 shadow-2xs">→ ${pa.targetWard || '未指定'}</span>
+                        </div>
+                        <div class="pt-1 border-t border-blue-200/60">
+                            <span class="block text-[11px] font-bold text-slate-500 mb-0.5">調配原因：</span>
+                            <p class="text-xs font-bold text-slate-800 bg-white/90 p-2 rounded-lg border border-blue-100">${pa.reason || '無'}</p>
+                        </div>
+                    </div>
+                `;
+            } else if (pa.type === 'Condemn') {
+                detailRowsHtml = `
+                    <div class="bg-rose-50/70 border border-rose-200/80 rounded-xl p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-slate-500">所在單位：</span>
+                            <span class="text-xs font-bold text-slate-800">${asset.ward || '未設定'} (${asset.block || ''} ${asset.floor || ''})</span>
+                        </div>
+                        <div class="pt-1 border-t border-rose-200/60">
+                            <span class="block text-[11px] font-bold text-slate-500 mb-0.5">損壞程度：</span>
+                            <p class="text-xs font-black text-rose-700 bg-white/90 p-2 rounded-lg border border-rose-100">${pa.damageLevel || '未填寫'}</p>
+                        </div>
+                        <div>
+                            <span class="block text-[11px] font-bold text-slate-500 mb-0.5">Follow-up 進度：</span>
+                            <p class="text-xs font-bold text-slate-800 bg-white/90 p-2 rounded-lg border border-rose-100"><i class="fa-solid fa-wrench text-rose-500 mr-1.5"></i>${pa.followUpStatus || '待處理'}</p>
+                        </div>
+                    </div>
+                `;
+            } else if (pa.type === 'Surplus') {
+                detailRowsHtml = `
+                    <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-slate-500">所在單位：</span>
+                            <span class="text-xs font-bold text-slate-800">${asset.ward || '未設定'} (${asset.block || ''} ${asset.floor || ''})</span>
+                        </div>
+                        <div class="pt-1 border-t border-amber-200/60">
+                            <span class="block text-[11px] font-bold text-slate-500 mb-0.5">盈餘原因：</span>
+                            <p class="text-xs font-black text-amber-800 bg-white/90 p-2 rounded-lg border border-amber-100">${pa.reason || '未填寫'}</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const modal = document.createElement('div');
+            modal.id = 'bossPendingCardModal';
+            modal.className = 'fixed inset-0 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center z-50 p-4';
+            modal.innerHTML = `
+                <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden w-full max-w-sm shadow-2xl text-slate-800">
+                    <div class="${theme.headerBg} px-5 py-3.5 text-white flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid ${theme.icon} text-sm"></i>
+                            <span class="text-xs font-black tracking-wide">${theme.title}</span>
+                        </div>
+                        <button type="button" id="btnCloseBossCard" class="text-white/80 hover:text-white font-bold text-sm cursor-pointer">✕</button>
+                    </div>
+
+                    <div class="p-5 space-y-3 text-xs">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <span class="inline-block text-[10px] font-black px-2 py-0.5 rounded-full border ${theme.badgeBg} mb-1">${pa.type}</span>
+                                <h4 class="text-sm font-black text-slate-800">${asset.eam}</h4>
+                                <p class="text-[11px] text-slate-500 font-medium">${asset.description || '無類型'} ${asset.serial ? `| SN: ${asset.serial}` : ''}</p>
+                            </div>
+                            ${pa.updatedAt ? `<span class="text-[10px] text-slate-400 shrink-0">${pa.updatedAt}</span>` : ''}
+                        </div>
+
+                        ${detailRowsHtml}
+
+                        ${asset.remark ? `
+                            <div class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2">
+                                <span class="font-bold text-slate-500">系統備註：</span>${asset.remark}
+                            </div>
+                        ` : ''}
+
+                        <!-- 底部小按鈕：執行正式辦理 & 管理員操作 -->
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                            <button type="button" id="btnBossExecuteOfficial" class="flex-1 bg-amber-500 hover:bg-amber-400 text-white text-[11px] font-bold py-2 px-3 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all">
+                                <i class="fa-solid fa-file-signature"></i> 執行正式辦理
+                            </button>
+                            <button type="button" id="btnBossAdminMenu" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all">
+                                <i class="fa-solid fa-sliders"></i> 管理員操作
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            document.getElementById('btnCloseBossCard').onclick = () => modal.remove();
+
+            document.getElementById('btnBossExecuteOfficial').onclick = () => {
+                modal.remove();
+                const cloned = { ...asset };
+                if (pa.type === 'Transfer') {
+                    cloned.ward = 'Transfer';
+                    const prefix = `[Transfer -> ${pa.targetWard}] ${pa.reason}`;
+                    cloned.remark = cloned.remark ? `${prefix} | ${cloned.remark}` : prefix;
+                } else if (pa.type === 'Condemn') {
+                    cloned.ward = 'Condemn';
+                    const prefix = `[Condemn: ${pa.damageLevel} / ${pa.followUpStatus}]`;
+                    cloned.remark = cloned.remark ? `${prefix} ${cloned.remark}` : prefix;
+                } else if (pa.type === 'Surplus') {
+                    cloned.ward = 'Surplus';
+                    const prefix = `[Surplus: ${pa.reason}]`;
+                    cloned.remark = cloned.remark ? `${prefix} ${cloned.remark}` : prefix;
+                }
+                openCondemnUploadModal(cloned);
+            };
+
+            document.getElementById('btnBossAdminMenu').onclick = () => {
+                modal.remove();
+                openActionModal(asset);
+            };
+        }
+
         function cancelRelocate() {
             isMovingAsset = null;
             isRelocatingMode = false;
