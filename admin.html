@@ -53,11 +53,20 @@
             transform: scale(0.93);
         }
     
-        /* 只有 Unscanned Asset 在地圖上 highlight */
+        /* Stocktake Unscanned Asset 明顯高亮（參考 Pending 高亮光環與脈動效果） */
+        @keyframes stocktakeUnscannedPulse {
+            0%, 100% {
+                box-shadow: 0 0 0 5px rgba(244, 63, 94, 0.92), 0 0 0 9px rgba(251, 113, 133, 0.45), 0 10px 22px rgba(225, 29, 72, 0.65);
+            }
+            50% {
+                box-shadow: 0 0 0 8px rgba(244, 63, 94, 0.72), 0 0 0 13px rgba(251, 113, 133, 0.35), 0 14px 26px rgba(225, 29, 72, 0.85);
+            }
+        }
         .stocktake-unscanned-pin > div {
-            box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.8), 0 8px 18px rgba(244, 63, 94, 0.48);
-            transform: scale(1.26);
-            z-index: 40;
+            transform: scale(1.36) !important;
+            z-index: 46 !important;
+            border-color: #be123c !important;
+            animation: stocktakeUnscannedPulse 1.4s ease-in-out infinite;
         }
 
         /* 僅在 .highlight-mode 啟用時顯示 Pending Badge，平時不顯示 */
@@ -2374,7 +2383,7 @@
 
                 const stRingClass = isUnscannedHighlight ? 'stocktake-unscanned-pin' : '';
                 const stBadgeHtml = isUnscannedHighlight
-                    ? `<span title="Unscanned Asset（待尋找 Highlight）" class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center border border-white shadow-xs text-[8px] font-black">!</span>`
+                    ? `<span title="Unscanned Asset（待尋找 Highlight）" class="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white flex items-center justify-center border-2 border-white shadow-md text-[10px] font-black animate-bounce">!</span>`
                     : '';
 
                 if (isNonAssetItem(asset)) {
