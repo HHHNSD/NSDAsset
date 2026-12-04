@@ -279,7 +279,6 @@
                     </span>
                 </button>
 
-                <!-- 3 個待處理預審 Highlight 切換按鈕 + 右側 Export Excel 按鈕 -->
                 <div class="flex items-stretch gap-1.5" id="pendingHighlightControls">
                     <div class="grid grid-cols-3 gap-1.5 flex-1 min-w-0">
                         <button type="button" id="btnHighlightTransfer" onclick="togglePendingHighlight('Transfer')"
@@ -298,11 +297,6 @@
                             <span id="badgePendingSurplus" class="text-[10px] font-black bg-white/90 text-amber-700 px-1.5 py-0.2 rounded-full border border-amber-200">0</span>
                         </button>
                     </div>
-                    <button type="button" id="btnExportPendingExcel" onclick="exportPendingActionsToExcel()" title="一鍵匯出待處理 Transfer / Condemn / Surplus Excel"
-                        class="px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-xs shrink-0">
-                        <i class="fa-solid fa-file-excel text-xs"></i>
-                        <span>Export</span>
-                    </button>
                 </div>
             </div>
 
