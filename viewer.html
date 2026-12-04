@@ -4263,12 +4263,7 @@ function openPendingActionSetupModal(asset) {
                     'EAM': nonAsset ? getItemDisplayCode(a) : (String(a.eam || '').trim() || 'N/A'),
                     'Serial (S/N)': nonAsset ? 'N/A' : normalizeSerialValue(a.serial),
                     'Type / Description': getItemDisplayTitle(a),
-                    'Block': String(a.block || '').trim(),
-                    'Floor': String(a.floor || '').trim(),
-                    'Ward_Key': String(a.ward || '').trim(),
-                    'Dept': String(a.dept || 'NSD').trim(),
-                    'X (%)': (a.x !== undefined && a.x !== null && a.x !== '') ? Number(a.x) : '',
-                    'Y (%)': (a.y !== undefined && a.y !== null && a.y !== '') ? Number(a.y) : '',
+                    'Location': String(a.ward || '').trim(),
                     '已配對配件 (Pair)': parsePairedEamList(a.pair).join(', '),
                     '所屬主件': owners,
                     '待處理狀態': paInfo.type,
@@ -4282,14 +4277,9 @@ function openPendingActionSetupModal(asset) {
         function buildWardSummaryRows(assetList) {
             const map = new Map();
             (assetList || []).forEach(a => {
-                const blk = String(a.block || '未分類').trim() || '未分類';
-                const flr = String(a.floor || '未分類').trim() || '未分類';
                 const wrd = String(a.ward || '未設定').trim() || '未設定';
-                const key = `${blk}__${flr}__${wrd}`;
-                if (!map.has(key)) {
-                    map.set(key, {
-                        block: blk,
-                        floor: flr,
+                if (!map.has(wrd)) {
+                    map.set(wrd, {
                         ward: wrd,
                         total: 0,
                         assetCount: 0,
@@ -4299,7 +4289,7 @@ function openPendingActionSetupModal(asset) {
                         pendingSurplus: 0
                     });
                 }
-                const entry = map.get(key);
+                const entry = map.get(wrd);
                 entry.total += 1;
                 if (isNonAssetItem(a)) entry.nonAssetCount += 1;
                 else entry.assetCount += 1;
@@ -4311,11 +4301,9 @@ function openPendingActionSetupModal(asset) {
             });
 
             return Array.from(map.values())
-                .sort((a, b) => a.block.localeCompare(b.block) || a.floor.localeCompare(b.floor) || a.ward.localeCompare(b.ward))
+                .sort((a, b) => a.ward.localeCompare(b.ward))
                 .map(r => ({
-                    '棟別 (Block)': r.block,
-                    '樓層 (Floor)': r.floor,
-                    '單位 (Ward_Key)': r.ward,
+                    'Location': r.ward,
                     '總項目數': r.total,
                     'Asset 數量': r.assetCount,
                     'Non-Asset 數量': r.nonAssetCount,
@@ -4355,7 +4343,7 @@ function openPendingActionSetupModal(asset) {
                 scopeLabel = wardVal ? `Filtered_${wardVal}` : 'Filtered_List';
             } else if (scopeType === 'current_ward') {
                 if (!wardVal) {
-                    alert('請先在上方選單選擇一個「單位 (Ward)」，或改選「目前右側清單」／「全院所有資料」。');
+                    alert('請先在上方選單選擇一個「單位 (Ward)」，或改選「目前右側清單」／「NSD所有資料」。');
                     return;
                 }
                 targetList = (allAssets || []).filter(a => String(a.ward || '').trim().toLowerCase() === wardVal.toLowerCase());
@@ -4469,7 +4457,7 @@ function openPendingActionSetupModal(asset) {
                                 <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 bg-slate-50/60 cursor-pointer">
                                     <span class="flex items-center gap-2 font-semibold text-slate-800">
                                         <input type="radio" name="exportScopeRadio" value="all_assets" class="text-emerald-600 cursor-pointer">
-                                        <span>全院所有 Asset & Non-Asset 總表</span>
+                                        <span> NSD 所有 Asset & Non-Asset 總表</span>
                                     </span>
                                     <span class="text-[11px] font-bold bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full">${allCount} 項</span>
                                 </label>
@@ -4481,7 +4469,7 @@ function openPendingActionSetupModal(asset) {
                             <div class="space-y-1.5">
                                 <label class="flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
                                     <input type="checkbox" id="cbIncludeSummarySheet" checked class="rounded text-emerald-600 cursor-pointer">
-                                    <span>包含「各單位統計摘要」工作表（按 Block / Floor / Ward 彙總）</span>
+                                    <span>包含「各單位統計摘要」工作表（按 Location 彙總）</span>
                                 </label>
                                 <label class="flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
                                     <input type="checkbox" id="cbIncludePendingSheet" checked class="rounded text-emerald-600 cursor-pointer">
@@ -4522,3 +4510,4 @@ function openPendingActionSetupModal(asset) {
     </script>
 </body>
 </html>
+
