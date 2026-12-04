@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -278,22 +279,29 @@
                     </span>
                 </button>
 
-                <!-- 3 個待處理預審 Highlight 切換按鈕 -->
-                <div class="grid grid-cols-3 gap-1.5" id="pendingHighlightControls">
-                    <button type="button" id="btnHighlightTransfer" onclick="togglePendingHighlight('Transfer')"
-                        class="px-2 py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
-                        <span class="flex items-center gap-1"><i class="fa-solid fa-right-left text-[10px]"></i>Transfer</span>
-                        <span id="badgePendingTransfer" class="text-[10px] font-black bg-white/90 text-blue-700 px-1.5 py-0.2 rounded-full border border-blue-200">0</span>
-                    </button>
-                    <button type="button" id="btnHighlightCondemn" onclick="togglePendingHighlight('Condemn')"
-                        class="px-2 py-1.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
-                        <span class="flex items-center gap-1"><i class="fa-solid fa-ban text-[10px]"></i>Condemn</span>
-                        <span id="badgePendingCondemn" class="text-[10px] font-black bg-white/90 text-rose-700 px-1.5 py-0.2 rounded-full border border-rose-200">0</span>
-                    </button>
-                    <button type="button" id="btnHighlightSurplus" onclick="togglePendingHighlight('Surplus')"
-                        class="px-2 py-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
-                        <span class="flex items-center gap-1"><i class="fa-solid fa-box-open text-[10px]"></i>Surplus</span>
-                        <span id="badgePendingSurplus" class="text-[10px] font-black bg-white/90 text-amber-700 px-1.5 py-0.2 rounded-full border border-amber-200">0</span>
+                <!-- 3 個待處理預審 Highlight 切換按鈕 + 右側 Export Excel 按鈕 -->
+                <div class="flex items-stretch gap-1.5" id="pendingHighlightControls">
+                    <div class="grid grid-cols-3 gap-1.5 flex-1 min-w-0">
+                        <button type="button" id="btnHighlightTransfer" onclick="togglePendingHighlight('Transfer')"
+                            class="px-1.5 py-1.5 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
+                            <span class="flex items-center gap-1"><i class="fa-solid fa-right-left text-[10px]"></i>Transfer</span>
+                            <span id="badgePendingTransfer" class="text-[10px] font-black bg-white/90 text-blue-700 px-1.5 py-0.2 rounded-full border border-blue-200">0</span>
+                        </button>
+                        <button type="button" id="btnHighlightCondemn" onclick="togglePendingHighlight('Condemn')"
+                            class="px-1.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
+                            <span class="flex items-center gap-1"><i class="fa-solid fa-ban text-[10px]"></i>Condemn</span>
+                            <span id="badgePendingCondemn" class="text-[10px] font-black bg-white/90 text-rose-700 px-1.5 py-0.2 rounded-full border border-rose-200">0</span>
+                        </button>
+                        <button type="button" id="btnHighlightSurplus" onclick="togglePendingHighlight('Surplus')"
+                            class="px-1.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-700 text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-2xs">
+                            <span class="flex items-center gap-1"><i class="fa-solid fa-box-open text-[10px]"></i>Surplus</span>
+                            <span id="badgePendingSurplus" class="text-[10px] font-black bg-white/90 text-amber-700 px-1.5 py-0.2 rounded-full border border-amber-200">0</span>
+                        </button>
+                    </div>
+                    <button type="button" id="btnExportPendingExcel" onclick="exportPendingActionsToExcel()" title="一鍵匯出待處理 Transfer / Condemn / Surplus Excel"
+                        class="px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all shadow-xs shrink-0">
+                        <i class="fa-solid fa-file-excel text-xs"></i>
+                        <span>Export</span>
                     </button>
                 </div>
             </div>
@@ -533,6 +541,88 @@
             if (wardVal) {
                 renderAssetMarkers(currentFilteredAssets);
             }
+        }
+
+        function exportPendingActionsToExcel() {
+            if (typeof XLSX === 'undefined') {
+                alert('Excel 匯出套件尚未載入，請檢查網路連線後再試。');
+                return;
+            }
+
+            const activeTypes = getActivePendingHighlightTypes();
+            const targetTypes = activeTypes.length > 0 ? activeTypes : ['Transfer', 'Condemn', 'Surplus'];
+            const typeOrder = { Transfer: 1, Condemn: 2, Surplus: 3 };
+
+            const pendingItems = (allAssets || [])
+                .map(asset => ({ asset, pa: getNormalizedPendingAction(asset) }))
+                .filter(entry => entry.pa && targetTypes.includes(entry.pa.type))
+                .sort((a, b) => {
+                    const diff = (typeOrder[a.pa.type] || 99) - (typeOrder[b.pa.type] || 99);
+                    if (diff !== 0) return diff;
+                    return String(a.asset.eam || '').localeCompare(String(b.asset.eam || ''), undefined, { numeric: true, sensitivity: 'base' });
+                });
+
+            if (pendingItems.length === 0) {
+                alert(`目前沒有待處理的 ${targetTypes.join(' / ')} 項目可匯出！`);
+                return;
+            }
+
+            const headers = [
+                'EAM',
+                'S/N',
+                'Description',
+                'Status',
+                'Target Ward / Damage Level',
+                'Reason'
+            ];
+
+            const rows = pendingItems.map(({ asset, pa }) => {
+                let colE = 'N/A';
+                let colF = '';
+
+                if (pa.type === 'Transfer') {
+                    colE = pa.targetWard || 'N/A';
+                    colF = pa.reason || '';
+                } else if (pa.type === 'Condemn') {
+                    colE = pa.damageLevel || 'N/A';
+                    const followUp = pa.followUpStatus ? `Follow-up: ${pa.followUpStatus}` : '';
+                    const baseReason = pa.reason || (asset.remark || '').trim();
+                    colF = [followUp, baseReason].filter(Boolean).join(' | ') || '';
+                } else if (pa.type === 'Surplus') {
+                    colE = 'N/A';
+                    colF = pa.reason || '';
+                }
+
+                return [
+                    String(asset.eam || '').trim(),
+                    normalizeSerialValue(asset.serial),
+                    String(asset.description || '').trim(),
+                    pa.type,
+                    colE,
+                    colF
+                ];
+            });
+
+            const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+            worksheet['!cols'] = [
+                { wch: 16 },
+                { wch: 22 },
+                { wch: 36 },
+                { wch: 14 },
+                { wch: 28 },
+                { wch: 40 }
+            ];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Pending_Actions');
+
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, '0');
+            const dateStamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+            const scopeTag = activeTypes.length > 0 ? activeTypes.join('_') : 'All';
+            const fileName = `Pending_${scopeTag}_${dateStamp}.xlsx`;
+
+            XLSX.writeFile(workbook, fileName);
         }
 
         function getAllHighlightedPendingAssets() {
