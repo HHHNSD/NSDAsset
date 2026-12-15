@@ -5404,72 +5404,77 @@
             }
 
             const btnAddChecked = document.getElementById('btnAddCheckedUnmatchedToPending');
-            if (btnAddChecked) {
-                btnAddChecked.onclick = async () => {
-                    const checkedIndices = Array.from(modal.querySelectorAll('.st-unmatched-cb:checked'))
-                        .map(cb => Number(cb.getAttribute('data-unmatched-idx')))
-                        .filter(i => !Number.isNaN(i) && unmatchedList[i]);
+                if (btnAddChecked) {
+                    btnAddChecked.onclick = async () => {
+                        const checkedIndices = Array.from(modal.querySelectorAll('.st-unmatched-cb:checked'))
+                            .map(cb => Number(cb.getAttribute('data-unmatched-idx')))
+                            .filter(i => !Number.isNaN(i) && unmatchedList[i]);
 
-                    if (checkedIndices.length === 0) {
-                        alert('請先在右側勾選至少一項「未登記Asset」！');
-                        return;
-                    }
-
-                    btnAddChecked.disabled = true;
-                    btnAddChecked.innerText = '加入中...';
-
-                    const addedAssets = [];
-                    for (const idx of checkedIndices) {
-                        const u = unmatchedList[idx];
-                        const coords = computeNextAutoCoordinates('Pending');
-                        const newAsset = {
-                            recordType: 'Asset',
-                            eam: String(u.eam || '').trim(),
-                            serial: normalizeSerialValue(u.serial),
-                            dept: 'NSD',
-                            description: u.description || ASSET_TYPES[0].label,
-                            remark: u.remark || '由 Stocktake 未登記 Asset 加入 Pending',
-                            pair: '',
-                            block: 'System',
-                            floor: 'System',
-                            ward: 'Pending',
-                            x: coords.x,
-                            y: coords.y
-                        };
-
-                        try {
-                            const res = await fetch(GAS_API_URL, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                                body: JSON.stringify({ action: 'addAsset', asset: newAsset })
-                            }).then(r => r.json());
-
-                            if (res && res.status === 'error') {
-                                throw new Error(res.message || '新增失敗');
-                            }
-                        } catch (err) {
-                            console.warn('寫入後端 Pending 失敗，先更新本地狀態:', err);
+                        if (checkedIndices.length === 0) {
+                            alert('請先在右側勾選至少一項「未登記Asset」！');
+                            return;
                         }
 
-                        u.restoredToSystem = true;
-                        u.restoredAt = formatShortDateTime(new Date());
-                        addedAssets.push(newAsset);
-                    }
+                        btnAddChecked.disabled = true;
+                        btnAddChecked.innerText = '加入中...';
 
-                    if (addedAssets.length > 0) {
-                        applyAssetListToLocalState(addedAssets, addedAssets[0].eam, false);
-                    }
-                    try {
-                        await saveStocktakeSessionToSheet(session);
-                    } catch (err) {
-                        console.warn('更新 Stocktake session 狀態失敗:', err);
-                    }
+                        const addedAssets = [];
+                        for (const idx of checkedIndices) {
+                            const u = unmatchedList[idx];
+                            // 每次計算前先將目前已新增的項目同步進 allAssets，讓座標正確遞增（不會全部同一個位置）
+                            const coords = computeNextAutoCoordinates('Pending');
+                            const newAsset = {
+                                recordType: 'Asset',
+                                eam: String(u.eam || '').trim(),
+                                serial: normalizeSerialValue(u.serial),
+                                dept: 'NSD',
+                                description: u.description || ASSET_TYPES[0].label,
+                                remark: u.remark || '由 Stocktake 未登記 Asset 加入 Pending',
+                                pair: '',
+                                block: 'System',
+                                floor: 'System',
+                                ward: 'Pending',
+                                x: coords.x,
+                                y: coords.y
+                            };
 
-                    alert(`✅ 已將 ${addedAssets.length} 項勾選的未登記 Asset 加入 System / System / Pending！`);
-                    modal.remove();
-                    openStocktakeResultModal(session.id);
-                };
-            }
+                            try {
+                                const res = await fetch(GAS_API_URL, {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                    body: JSON.stringify({ action: 'addAsset', asset: newAsset })
+                                }).then(r => r.json());
+
+                                if (res && res.status === 'error') {
+                                    throw new Error(res.message || '新增失敗');
+                                }
+                            } catch (err) {
+                                console.warn('寫入後端 Pending 失敗，先更新本地狀態:', err);
+                            }
+
+                            // 立即推入 allAssets，下一輪 computeNextAutoCoordinates('Pending') 就會拿到最新座標
+                            allAssets.push({ ...newAsset });
+                            window.allAssets = allAssets;
+
+                            u.restoredToSystem = true;
+                            u.restoredAt = formatShortDateTime(new Date());
+                            addedAssets.push(newAsset);
+                        }
+
+                        if (addedAssets.length > 0) {
+                            applyAssetListToLocalState(addedAssets, addedAssets[0].eam, false);
+                        }
+                        try {
+                            await saveStocktakeSessionToSheet(session);
+                        } catch (err) {
+                            console.warn('更新 Stocktake session 狀態失敗:', err);
+                        }
+
+                        alert(`✅ 已將 ${addedAssets.length} 項勾選的未登記 Asset 加入 System / System / Pending！`);
+                        modal.remove();
+                        openStocktakeResultModal(session.id);
+                    };
+                }
         }
 
         // 非所屬Asset：1 頁簡潔顯示 EAM + Asset Owner
