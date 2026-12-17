@@ -5083,6 +5083,7 @@
                 const rawFloor = pickRowField(row, ['floor', '樓層']);
                 const rawRemark = pickRowField(row, ['remark', 'remarks', 'asset remark', 'location remark', 'note', 'notes', 'reason', '備註', '原因']);
                 const rawResult = pickRowField(row, ['stock taken result', 'stocktake result', 'result', 'status', 'scan status']);
+                const rawDob = formatDateOfBirth(pickRowField(row, ['date of birth', 'dob', 'birth date', 'purchase date']));
 
                 if (!rawEam && rawSn === 'N/A' && !rawDesc && !rawOwner) return;
 
@@ -5149,6 +5150,7 @@
                     inputDescription: rawDesc,
                     inputWard: rawWard,
                     inputRemark: rawRemark,
+                    inputDateOfBirth: rawDob,
                     stockTakenResult: classifiedResult,
                     matchMethod,
                     matchedEam: foundAsset.eam || '',
@@ -5157,6 +5159,7 @@
                     matchedBlock: foundAsset.block || '',
                     matchedFloor: foundAsset.floor || '',
                     matchedWard: foundAsset.ward || '',
+                    matchedDateOfBirth: formatDateOfBirth(foundAsset.dateOfBirth || ''),
                     matchedX: foundAsset.x,
                     matchedY: foundAsset.y
                 };
@@ -5183,6 +5186,8 @@
                 matchedBlock: m.matchedBlock || (liveAsset && liveAsset.block) || '',
                 matchedFloor: m.matchedFloor || (liveAsset && liveAsset.floor) || '',
                 matchedWard: m.matchedWard || (liveAsset && liveAsset.ward) || '',
+                inputDateOfBirth: formatDateOfBirth(m.inputDateOfBirth || m.dateOfBirth || ''),
+                matchedDateOfBirth: formatDateOfBirth((liveAsset && liveAsset.dateOfBirth) || m.matchedDateOfBirth || ''),
                 matchedX: m.matchedX !== undefined ? m.matchedX : (liveAsset ? liveAsset.x : ''),
                 matchedY: m.matchedY !== undefined ? m.matchedY : (liveAsset ? liveAsset.y : '')
             };
@@ -5313,6 +5318,198 @@
             };
         }
 
+        // ========== 一次性批次補填 Date of birth (DOB) ==========
+        function openBulkDobUpdateModal(session) {
+            const existing = document.getElementById('bulkDobModal');
+            if (existing) existing.remove();
+
+            const allMatched = [
+                ...(session.unscanned || []),
+                ...(session.successful || [])
+            ].map(hydrateMatchedItem);
+
+            // 找出「Excel 有 DOB，但目前系統 Asset 的 DOB 是空的或不同」的項目
+            const candidates = allMatched.filter(m => m.inputDateOfBirth && m.matchedEam);
+            const needFillList = candidates.filter(m => !m.matchedDateOfBirth || m.matchedDateOfBirth !== m.inputDateOfBirth);
+            const emptyOnlyCount = candidates.filter(m => !m.matchedDateOfBirth).length;
+
+            const modal = document.createElement('div');
+            modal.id = 'bulkDobModal';
+            modal.className = 'fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-[60] p-4';
+            modal.innerHTML = `
+                <div class="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-lg shadow-2xl text-slate-800">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+                        <h3 class="text-sm font-black text-violet-700 flex items-center gap-2">
+                            <i class="fa-solid fa-calendar-plus"></i> 一次性補填 Date of birth (DOB)
+                        </h3>
+                        <button type="button" id="btnCloseBulkDob" class="text-slate-400 hover:text-slate-700 font-bold text-sm cursor-pointer">✕</button>
+                    </div>
+
+                    <div class="bg-violet-50/70 border border-violet-200 rounded-xl p-3 mb-3 text-xs space-y-1">
+                        <p><strong>來源記錄：</strong>${session.fileName}</p>
+                        <p>比對到 Excel 內含 DOB 的既有 Asset：<strong>${candidates.length}</strong> 項</p>
+                        <p>其中系統目前<strong>空白（尚未填寫 DOB）</strong>：<strong class="text-rose-600">${emptyOnlyCount}</strong> 項｜與 Excel <strong>不同或空白</strong>：<strong class="text-violet-700">${needFillList.length}</strong> 項</p>
+                    </div>
+
+                    <div class="text-xs space-y-2 mb-4">
+                        <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                            <input type="radio" name="dobOverwriteMode" value="empty_only" checked class="text-violet-600 cursor-pointer">
+                            <span>僅補填系統目前為空白的 DOB（安全，不覆蓋既有日期）</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+                            <input type="radio" name="dobOverwriteMode" value="overwrite_all" class="text-violet-600 cursor-pointer">
+                            <span>全部覆蓋為 Excel 內的 DOB</span>
+                        </label>
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-3 mb-4 text-xs">
+                        <p class="font-bold text-slate-600 mb-1.5">或：直接重新選擇一份含 DOB 欄位的 Excel 進行一次性補填</p>
+                        <input id="bulkDobFileInput" type="file" accept=".xlsx,.xls,.csv"
+                            class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100 border border-slate-200 rounded-xl p-1 cursor-pointer">
+                    </div>
+
+                    <div id="bulkDobProgress" class="hidden text-xs font-bold text-violet-700 mb-3 text-center"></div>
+
+                    <div class="flex gap-2">
+                        <button type="button" id="btnRunBulkDobFromSession" class="flex-1 bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold py-2.5 rounded-xl shadow cursor-pointer">
+                            開始補填 (${emptyOnlyCount} 項)
+                        </button>
+                        <button type="button" id="btnCancelBulkDob" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer">
+                            取消
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            const runBtn = document.getElementById('btnRunBulkDobFromSession');
+            const progressEl = document.getElementById('bulkDobProgress');
+            const fileInput = document.getElementById('bulkDobFileInput');
+
+            const getMode = () => modal.querySelector('input[name="dobOverwriteMode"]:checked')?.value || 'empty_only';
+            modal.querySelectorAll('input[name="dobOverwriteMode"]').forEach(r => {
+                r.onchange = () => {
+                    if (!fileInput.files || fileInput.files.length === 0) {
+                        const cnt = getMode() === 'empty_only' ? emptyOnlyCount : needFillList.length;
+                        runBtn.innerText = `開始補填 (${cnt} 項)`;
+                    }
+                };
+            });
+
+            fileInput.onchange = () => {
+                if (fileInput.files && fileInput.files.length > 0) {
+                    runBtn.innerText = '讀取檔案並補填 DOB';
+                } else {
+                    const cnt = getMode() === 'empty_only' ? emptyOnlyCount : needFillList.length;
+                    runBtn.innerText = `開始補填 (${cnt} 項)`;
+                }
+            };
+
+            document.getElementById('btnCloseBulkDob').onclick = () => modal.remove();
+            document.getElementById('btnCancelBulkDob').onclick = () => modal.remove();
+
+            runBtn.onclick = async () => {
+                const mode = getMode();
+                let toUpdatePairs = [];
+
+                if (fileInput.files && fileInput.files.length > 0) {
+                    try {
+                        runBtn.disabled = true;
+                        progressEl.classList.remove('hidden');
+                        progressEl.innerText = '正在解析 Excel 檔案...';
+                        const ab = await fileInput.files[0].arrayBuffer();
+                        const wb = XLSX.read(ab, { type: 'array' });
+                        const extracted = extractRowsFromBestSheet(wb);
+                        const rows = extracted.rows || [];
+
+                        const eamMap = new Map();
+                        const snMap = new Map();
+                        (allAssets || []).forEach(a => {
+                            if (!isBlankOrNaToken(a.eam)) eamMap.set(normalizeLookupKey(a.eam), a);
+                            if (!isBlankOrNaToken(a.serial)) snMap.set(normalizeLookupKey(a.serial), a);
+                        });
+
+                        const seenEam = new Set();
+                        rows.forEach(row => {
+                            const dob = formatDateOfBirth(pickRowField(row, ['date of birth', 'dob', 'birth date', 'purchase date']));
+                            if (!dob) return;
+                            const rawEam = pickRowField(row, ['eam', 'asset number', 'asset no', 'asset id', 'tag no', 'barcode', '編號']);
+                            const rawSn = pickRowField(row, ['s/n', 'sn', 'serial no', 'serial number', 'serial', '序號']);
+                            const found = (!isBlankOrNaToken(rawEam) && eamMap.get(normalizeLookupKey(rawEam)))
+                                       || (!isBlankOrNaToken(rawSn) && snMap.get(normalizeLookupKey(rawSn)));
+                            if (!found || !found.eam) return;
+                            const key = normalizeLookupKey(found.eam);
+                            if (seenEam.has(key)) return;
+                            const curDob = formatDateOfBirth(found.dateOfBirth);
+                            if (mode === 'empty_only' && curDob) return;
+                            if (curDob === dob) return;
+                            seenEam.add(key);
+                            toUpdatePairs.push({ asset: found, dob });
+                        });
+                    } catch (err) {
+                        alert('解析檔案失敗：' + err);
+                        runBtn.disabled = false;
+                        progressEl.classList.add('hidden');
+                        return;
+                    }
+                } else {
+                    const seenEam = new Set();
+                    candidates.forEach(m => {
+                        const live = findAssetByEam(m.matchedEam);
+                        if (!live || !live.eam) return;
+                        const key = normalizeLookupKey(live.eam);
+                        if (seenEam.has(key)) return;
+                        const curDob = formatDateOfBirth(live.dateOfBirth);
+                        if (mode === 'empty_only' && curDob) return;
+                        if (curDob === m.inputDateOfBirth) return;
+                        seenEam.add(key);
+                        toUpdatePairs.push({ asset: live, dob: m.inputDateOfBirth });
+                    });
+                }
+
+                if (toUpdatePairs.length === 0) {
+                    alert('沒有需要補填或更新 DOB 的既有 Asset！');
+                    runBtn.disabled = false;
+                    progressEl.classList.add('hidden');
+                    return;
+                }
+
+                runBtn.disabled = true;
+                progressEl.classList.remove('hidden');
+
+                let successCount = 0;
+                const updatedAssets = [];
+                for (let i = 0; i < toUpdatePairs.length; i++) {
+                    const { asset, dob } = toUpdatePairs[i];
+                    progressEl.innerText = `正在更新 (${i + 1} / ${toUpdatePairs.length})：${asset.eam} → ${dob}`;
+                    const payloadAsset = { ...asset, dateOfBirth: dob, dept: asset.dept || 'NSD', pair: asset.pair ? String(asset.pair).trim() : '' };
+                    try {
+                        const res = await fetch(GAS_API_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'updateAsset', asset: payloadAsset })
+                        }).then(r => r.json());
+                        if (res && res.status === 'error') throw new Error(res.message || '更新失敗');
+                        asset.dateOfBirth = dob;
+                        updatedAssets.push(asset);
+                        successCount++;
+                    } catch (err) {
+                        console.warn(`更新 ${asset.eam} DOB 失敗:`, err);
+                    }
+                }
+
+                if (updatedAssets.length > 0) {
+                    applyAssetListToLocalState(updatedAssets, null, false);
+                }
+
+                alert(`✅ 已成功一次性補填 / 更新 ${successCount} 項既有 Asset 的 Date of birth！`);
+                modal.remove();
+                const oldRes = document.getElementById('stocktakeResultModal');
+                if (oldRes) oldRes.remove();
+                openStocktakeResultModal(session.id);
+            };
+        }
+
         // 單一介面同時呈現：未掃描Asset、已掃描Asset、未登記Asset
         function openStocktakeResultModal(sessionId = null) {
             const rawSession = sessionId
@@ -5357,6 +5554,9 @@
                         </label>
 
                         <div class="flex items-center gap-2 flex-wrap">
+                            <button type="button" id="btnBulkUpdateDobFromResult" class="bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs" title="一次性從 Excel 補入此份清單中既有 Asset 的 Date of birth">
+                                <i class="fa-solid fa-calendar-plus"></i> 一次性補填 DOB
+                            </button>
                             <button type="button" id="btnOpenUnidentifiedFromResult" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-circle-question"></i> 非所屬Asset (${unidentifiedList.length})
                             </button>
@@ -5377,7 +5577,7 @@
                                                 <span class="text-[10px] bg-rose-100 text-rose-800 px-1.5 py-0.2 rounded font-semibold">未掃描Asset</span>
                                             </div>
                                             <p class="text-[11px] text-slate-700 truncate">${m.matchedDescription || m.inputDescription || '系統資產'}</p>
-                                            <p class="text-[10px] text-slate-500">Ward: ${m.matchedWard || 'N/A'} | SN: ${normalizeSerialValue(m.matchedSerial || m.inputSerial)}</p>
+                                            <p class="text-[10px] text-slate-500">Ward: ${m.matchedWard || 'N/A'} | SN: ${normalizeSerialValue(m.matchedSerial || m.inputSerial)}${m.matchedDateOfBirth ? ` | DOB: ${m.matchedDateOfBirth}` : ''}</p>
                                         </button>
                                     `).join('')
                                 }
@@ -5397,7 +5597,7 @@
                                                 <span class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-semibold">已掃描Asset</span>
                                             </div>
                                             <p class="text-[11px] text-slate-700 truncate">${m.matchedDescription || m.inputDescription || '系統資產'}</p>
-                                            <p class="text-[10px] text-slate-500">Ward: ${m.matchedWard || 'N/A'} | SN: ${normalizeSerialValue(m.matchedSerial || m.inputSerial)}</p>
+                                            <p class="text-[10px] text-slate-500">Ward: ${m.matchedWard || 'N/A'} | SN: ${normalizeSerialValue(m.matchedSerial || m.inputSerial)}${m.matchedDateOfBirth ? ` | DOB: ${m.matchedDateOfBirth}` : ''}</p>
                                         </button>
                                     `).join('')
                                 }
@@ -5447,6 +5647,13 @@
             document.getElementById('cbOverlayFromResult').onchange = (e) => {
                 setStocktakeSessionChecked(session.id, e.target.checked, e.target.checked);
             };
+
+            const btnBulkDob = document.getElementById('btnBulkUpdateDobFromResult');
+            if (btnBulkDob) {
+                btnBulkDob.onclick = () => {
+                    openBulkDobUpdateModal(session);
+                };
+            }
 
             document.getElementById('btnOpenUnidentifiedFromResult').onclick = () => {
                 activeStocktakeSessionId = session.id;
