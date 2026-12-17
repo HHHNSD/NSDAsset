@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -646,6 +645,28 @@
                 .replace(/:\d{2}(\s|$)/, '$1')
                 .trim();
         }
+
+        // 統一格式化 Date of birth（支援 Excel 日期序號、18-Mar-2016、YYYY-MM-DD 等格式）
+        function formatDateOfBirth(val) {
+            if (val === undefined || val === null || val === '') return '';
+            if (typeof val === 'number' && !Number.isNaN(val) && val > 10000 && val < 80000) {
+                const utcDays = Math.floor(val - 25569);
+                const utcValue = utcDays * 86400;
+                const d = new Date(utcValue * 1000);
+                const pad = (n) => String(n).padStart(2, '0');
+                return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+            }
+            const rawStr = String(val).trim();
+            if (!rawStr) return '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(rawStr)) return rawStr;
+            const parsed = new Date(rawStr);
+            if (!Number.isNaN(parsed.getTime())) {
+                const pad = (n) => String(n).padStart(2, '0');
+                return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`;
+            }
+            return rawStr;
+        }
+
 
         function normalizeSerialValue(val) {
             const s = String(val ?? '').normalize('NFKC').replace(/\u00a0/g, ' ').trim();
@@ -2429,6 +2450,8 @@
                         }
                     }
 
+                    const dobText = formatDateOfBirth(asset.dateOfBirth);
+                    const dobHtml = dobText ? `<p class="text-[11px] text-blue-700 mt-0.5 flex items-center gap-1"><i class="fa-regular fa-calendar"></i>DOB: <span class="font-semibold">${dobText}</span></p>` : '';
                     const remarkHtml = asset.remark ? `<p class="text-[11px] text-amber-600 mt-1 flex items-center gap-1"><i class="fa-solid fa-note-sticky"></i>備註: ${asset.remark}</p>` : '';
                     const pairHtml = asset.pair ? `<p class="text-[11px] text-indigo-600 mt-0.5 flex items-center gap-1"><i class="fa-solid fa-link"></i>配件: ${asset.pair}</p>` : '';
                     const ownerHtml = owners.length > 0 ? `<p class="text-[11px] text-purple-600 mt-0.5 flex items-center gap-1"><i class="fa-solid fa-crown"></i>所屬主件: ${owners.map(o => o.eam).join(', ')}</p>` : '';
@@ -2444,6 +2467,7 @@
                             </div>
                             <p class="text-sm font-semibold text-slate-800 truncate">${asset.description}</p>
                             ${pendingSummaryHtml}
+                            ${dobHtml}
                             ${remarkHtml}
                             ${pairHtml}
                             ${ownerHtml}
@@ -3148,6 +3172,11 @@
                                 class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">
                         </div>
                         <div>
+                            <label class="block text-slate-600 mb-1 font-semibold">Date of birth:</label>
+                            <input id="inputDob" type="date" value="${formatDateOfBirth(assetData.dateOfBirth)}" 
+                                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
                             <label class="block text-slate-600 mb-1 font-semibold">備註 (Remark):</label>
                             <input id="inputRemark" type="text" value="${assetData.remark || ''}" placeholder="請輸入備註 (選填)" 
                                 class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:border-blue-500">
@@ -3179,6 +3208,8 @@
                 const serialVal = serialEl ? serialEl.value.trim() : (assetData.serial || 'SN');
                 const descVal = descEl ? descEl.value : (assetData.description || ASSET_TYPES[0].label);
                 const deptVal = deptEl && deptEl.value.trim() ? deptEl.value.trim() : 'NSD';
+                const dobEl = document.getElementById('inputDob');
+                const dobVal = dobEl ? formatDateOfBirth(dobEl.value) : formatDateOfBirth(assetData.dateOfBirth);
                 const remarkVal = remarkEl ? remarkEl.value.trim() : (assetData.remark || '');
                 const pairVal = pairEl ? parsePairedEamList(pairEl.value).filter(x => x.toLowerCase() !== eam.toLowerCase()).join(', ') : (assetData.pair || '');
 
@@ -3187,7 +3218,8 @@
                 if (isEdit) {
                     assetData.serial = serialVal; 
                     assetData.dept = deptVal; 
-                    assetData.description = descVal; 
+                    assetData.description = descVal;
+                    assetData.dateOfBirth = dobVal;
                     assetData.remark = remarkVal; 
                     assetData.pair = pairVal;
                     assetData.ward = targetWard;
@@ -3215,6 +3247,7 @@
                             serial: serialVal, 
                             dept: deptVal, 
                             description: descVal, 
+                            dateOfBirth: dobVal,
                             remark: remarkVal,
                             pair: pairVal,
                             block: assetData.block, 
@@ -3350,6 +3383,10 @@
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-slate-500 shrink-0">Current Ward_Key:</span>
                             <span class="font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md truncate">${currentWardKeyDisplay}</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-slate-500 shrink-0">Date of birth:</span>
+                            <span class="font-semibold text-slate-800">${formatDateOfBirth(asset.dateOfBirth) || 'N/A'}</span>
                         </div>
                         <div class="flex items-start justify-between gap-2">
                             <span class="font-bold text-slate-500 shrink-0">Remarks:</span>
@@ -4789,6 +4826,11 @@
                 exact: new Set(['stock taken result', 'stocktake result', 'result', 'status', 'scan status', 'stock taken status']),
                 contains: ['stock taken result', 'stocktake result', 'result', 'scan status'],
                 exclude: []
+            },
+            dateOfBirth: {
+                exact: new Set(['date of birth', 'dob', 'birth date', 'purchase date']),
+                contains: ['date of birth', 'dob', 'birth date', 'purchase date'],
+                exclude: []
             }
         };
 
@@ -4825,7 +4867,7 @@
 
             let best = null;
             const coreFields = ['eam', 'sn', 'description'];
-            const allFields = ['eam', 'sn', 'description', 'ward', 'ownerDept', 'block', 'floor', 'remark', 'stockTakenResult'];
+            const allFields = ['eam', 'sn', 'description', 'ward', 'ownerDept', 'block', 'floor', 'remark', 'stockTakenResult', 'dateOfBirth'];
 
             for (let r = range.s.r; r <= maxScanRow; r++) {
                 const fieldCols = {};
@@ -4941,6 +4983,14 @@
                 const floorVal = getCellValue(r, 'floor');
                 const remarkVal = getCellValue(r, 'remark');
                 const resultVal = getCellValue(r, 'stockTakenResult');
+                const dobColInfo = chosenInfo.fieldCols['dateOfBirth'];
+                let dobVal = '';
+                if (dobColInfo) {
+                    const dobCell = ws[XLSX.utils.encode_cell({ r, c: dobColInfo.colIndex })];
+                    if (dobCell) {
+                        dobVal = formatDateOfBirth(dobCell.w !== undefined ? dobCell.w : dobCell.v);
+                    }
+                }
 
                 if (!eamVal && !snVal && !descVal) continue;
 
@@ -4953,7 +5003,8 @@
                     Block: blockVal,
                     Floor: floorVal,
                     Remark: remarkVal,
-                    'Stock Taken Result': resultVal
+                    'Stock Taken Result': resultVal,
+                    'Date of birth': dobVal
                 });
             }
 
@@ -5083,6 +5134,7 @@
                         ward: 'Pending',
                         excelWard: rawWard,
                         stockTakenResult: '未登記Asset',
+                        dateOfBirth: formatDateOfBirth(pickRowField(row, ['date of birth', 'dob', 'birth date', 'purchase date'])),
                         remark: rawRemark || '',
                         restoredToSystem: false,
                         restoredAt: ''
@@ -5449,6 +5501,7 @@
                                 serial: normalizeSerialValue(u.serial),
                                 dept: 'NSD',
                                 description: u.description || ASSET_TYPES[0].label,
+                                dateOfBirth: formatDateOfBirth(u.dateOfBirth),
                                 remark: u.remark || '由 Stocktake 未登記 Asset 加入 Pending',
                                 pair: '',
                                 block: 'System',
@@ -5725,6 +5778,7 @@
                     '所屬主件': owners,
                     '待處理狀態': paInfo.type,
                     '待處理詳情': paInfo.detail,
+                    'Date of birth': formatDateOfBirth(a.dateOfBirth),
                     'Stocktake 狀態': stocktakeMapOverlayEnabled ? (isUnscanned ? '未掃描Asset' : '已掃描/不適用') : '',
                     'Remarks (備註)': String(a.remark || '').trim()
                 };
