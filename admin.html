@@ -5708,19 +5708,15 @@
                 const owners = getPairOwnerAssets(a).map(o => String(o.eam || '').trim()).filter(Boolean).join(', ');
                 const paInfo = formatPendingActionForExcel(a);
                 const isUnscanned = isStocktakeUnscannedAsset(a);
+                const dobVal = a.dateOfBirth || a.dob || a['Date of Birth'] || a['date of birth'] || '';
 
                 return {
-                    '序號': idx + 1,
                     'RecordType': normalizeRecordType(a.recordType),
                     'EAM': nonAsset ? getItemDisplayCode(a) : (String(a.eam || '').trim() || 'N/A'),
                     'Serial (S/N)': nonAsset ? 'N/A' : normalizeSerialValue(a.serial),
                     'Type / Description': getItemDisplayTitle(a),
-                    'Block': String(a.block || '').trim(),
-                    'Floor': String(a.floor || '').trim(),
+                    'Date of Birth': String(dobVal).trim(),
                     'Ward_Key': String(a.ward || '').trim(),
-                    'Dept': String(a.dept || 'NSD').trim(),
-                    'X (%)': (a.x !== undefined && a.x !== null && a.x !== '') ? Number(a.x) : '',
-                    'Y (%)': (a.y !== undefined && a.y !== null && a.y !== '') ? Number(a.y) : '',
                     '已配對配件 (Pair)': parsePairedEamList(a.pair).join(', '),
                     '所屬主件': owners,
                     '待處理狀態': paInfo.type,
