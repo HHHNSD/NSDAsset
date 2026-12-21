@@ -5523,13 +5523,6 @@
             modal.className = 'fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-[60] p-4';
             modal.innerHTML = `
                 <div class="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-lg shadow-2xl text-slate-800">
-                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                        <h3 class="text-sm font-black text-violet-700 flex items-center gap-2">
-                            <i class="fa-solid fa-calendar-plus"></i> 一次性補填 Date of birth (DOB)
-                        </h3>
-                        <button type="button" id="btnCloseBulkDob" class="text-slate-400 hover:text-slate-700 font-bold text-sm cursor-pointer">✕</button>
-                    </div>
-
                     <div class="bg-violet-50/70 border border-violet-200 rounded-xl p-3 mb-3 text-xs space-y-1">
                         <p><strong>來源記錄：</strong>${session.fileName}</p>
                         <p>比對到 Excel 內含 DOB 的既有 Asset：<strong>${candidates.length}</strong> 項</p>
